@@ -467,8 +467,6 @@ function renderMap(){
   h += `<div class="sec" style="left:${pct(1630,W)};top:${pct(15,H)};width:${pct(525,W)};height:${pct(110,H)}">検車室前</div>`;
   h += `<div class="divider" style="left:${pct(1617,W)};top:0;width:${pct(6,W)};height:100%"></div>`;
   h += `<div class="hatch" style="left:${pct(390,W)};top:${pct(305,H)};width:${pct(52,W)};height:${pct(470,H)}"></div>`;
-  h += `<div class="note v" style="left:${pct(1292,W)};top:${pct(45,H)}">駐車禁止！10:00〜18:30</div>`;
-  h += `<div class="note" style="left:${pct(80,W)};top:${pct(935,H)}">高さ3.1mまで</div>`;
   for(const s of SLOTS){
     const cars = carsIn(s.id), vid = cars[0], home = homeVidOf(s.id), blk = !!blocks[s.id];
     const cls = ["slot", s.v?"v":"", blk?"blocked":(!vid?"empty":""), !blk && cars.length>1?"dup":(!blk && vid && vid!==home?"moved":"")].join(" ");
