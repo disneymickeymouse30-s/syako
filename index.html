@@ -26,6 +26,7 @@ header{position:sticky;top:0;z-index:20;background:var(--ink);color:#fff;
 .tabs button{flex:1;min-width:60px;border:0;background:transparent;color:#cbd5e1;font-size:15px;
   padding:12px 6px;border-bottom:3px solid transparent;cursor:pointer;font-weight:700}
 .tabs button.on{color:#fff;border-bottom-color:var(--yellow)}
+.tabs button{white-space:nowrap}
 main{padding:10px;max-width:1400px;margin:0 auto;padding-bottom:calc(30px + env(safe-area-inset-bottom))}
 .view{display:none}.view.on{display:block}
 .bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
@@ -130,6 +131,22 @@ main{padding:10px;max-width:1400px;margin:0 auto;padding-bottom:calc(30px + env(
 .bprow .mgok{grid-column:2/4;font-size:13px;color:var(--magtext);font-weight:700}
 @media (max-width:600px){ .bprow{grid-template-columns:auto 1fr} .bprow .unb,.bprow .mgb,.bprow .mgok{grid-column:1/3} .bprow small{grid-column:1/3} }
 
+/* ---- 車両検索 ---- */
+.findbox select{width:100%;font-size:18px;padding:12px;border-radius:12px;border:2px solid var(--accent);background:#fff;min-height:52px}
+.findres{margin-top:10px;font-size:15px;font-weight:700}
+.findres .away{background:#f3f4f6;border-radius:10px;padding:10px 12px;display:block;color:#374151}
+.frow{background:#fff;border-radius:12px;padding:10px 12px;display:flex;align-items:center;gap:10px;cursor:pointer;
+  box-shadow:0 1px 2px rgba(0,0,0,.06);border:0;width:100%;text-align:left;font:inherit;color:inherit;min-height:52px}
+.frow b{flex:1;font-size:15px}
+.frow .chip{font-size:13px;font-weight:700;border-radius:99px;padding:4px 10px;white-space:nowrap}
+.chip.in{background:#e8f5ee;color:#166534}.chip.mv{background:#fff4e8;color:#c2410c}.chip.out{background:var(--mag);color:var(--magtext)}.chip.aw{background:#f3f4f6;color:#374151}
+.slot.found{outline:max(4px,.45cqw) solid #f59e0b;outline-offset:2px;z-index:6;animation:findp .9s ease-in-out 4}
+.mag.found{animation:findm .9s ease-in-out 4;z-index:8}
+  .row.found{outline:4px solid #f59e0b;outline-offset:2px;animation:findr .9s ease-in-out 4;position:relative;z-index:2}
+@keyframes findr{50%{box-shadow:0 0 0 10px rgba(245,158,11,.45)}}
+@keyframes findp{50%{box-shadow:0 0 0 1.4cqw rgba(245,158,11,.45)}}
+@keyframes findm{50%{filter:drop-shadow(0 0 1.2cqw #f59e0b) drop-shadow(0 0 .6cqw #f59e0b)}}
+
 /* ---- 一覧 ---- */
 .list{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px}
 .row{background:var(--card);border-radius:12px;padding:10px 12px;display:flex;align-items:center;gap:10px;
@@ -188,7 +205,7 @@ dialog::backdrop{background:rgba(15,23,42,.45)}
   .top h1{font-size:16px}
   .list{grid-template-columns:1fr}
   .vedit{grid-template-columns:1fr 112px 44px}
-  .tabs button{font-size:14px}
+  .tabs button{font-size:14px;min-width:0;padding:12px 8px}
 }
 </style>
 </head>
@@ -200,6 +217,7 @@ dialog::backdrop{background:rgba(15,23,42,.45)}
   </div>
   <nav class="tabs">
     <button data-v="map" class="on">マップ</button>
+    <button data-v="find">車両検索</button>
     <button data-v="list">枠一覧</button>
     <button data-v="cars">車両</button>
     <button data-v="log">履歴</button>
@@ -228,6 +246,16 @@ dialog::backdrop{background:rgba(15,23,42,.45)}
     </div>
     <p class="count">枠をタップ → 車両を選ぶ。枠外の車はマグネットを指でドラッグ、タップで回転・定位置へ・出庫先へ。</p>
     <div class="bp" id="blockPanel"></div>
+  </section>
+
+  <section id="v-find" class="view">
+    <div class="card findbox">
+      <h3>🔍 車両を選ぶと、その車がある場所へジャンプします（車庫の車は地図、出庫先の車は「車両」タブ）</h3>
+      <select id="findSel"></select>
+      <div id="findRes" class="findres"></div>
+    </div>
+    <h2>全車両の現在地（タップでジャンプ）</h2>
+    <div class="list" id="findList"></div>
   </section>
 
   <section id="v-list" class="view"><div id="slotList"></div></section>
@@ -515,6 +543,7 @@ function backHome(vid){
 
 /* ---------- 描画 ---------- */
 const pct = (n,b) => (n/b*100).toFixed(3)+"%";
+let found = {sid:null, vid:null, cvid:null, until:0};
 let selMag = null, selNote = null, dragging = false, pendingRender = false, magAway = false;
 function renderMap(){
   if(dragging){ pendingRender = true; return; }
@@ -525,7 +554,8 @@ function renderMap(){
   h += `<div class="hatch" style="left:${pct(390,W)};top:${pct(305,H)};width:${pct(52,W)};height:${pct(470,H)}"></div>`;
   for(const s of SLOTS){
     const cars = carsIn(s.id), vid = cars[0], home = homeVidOf(s.id), blk = !!blocks[s.id];
-    const cls = ["slot", s.v?"v":"", blk?"blocked":(!vid?"empty":""), !blk && cars.length>1?"dup":(!blk && vid && vid!==home?"moved":"")].join(" ");
+    const cls = ["slot", s.v?"v":"", blk?"blocked":(!vid?"empty":""), !blk && cars.length>1?"dup":(!blk && vid && vid!==home?"moved":""),
+                 found.sid===s.id && Date.now()<found.until ? "found" : ""].join(" ");
     let lt = "";
     if(s.lt){
       const lpos = {t:"left:50%;top:-1px;transform:translate(-50%,-55%)", b:"left:50%;bottom:-1px;transform:translate(-50%,55%)",
@@ -539,7 +569,7 @@ function renderMap(){
   }
   for(const vid of sortedVids().filter(v => vehicles[v].loc === OUT)){
     const v = vehicles[vid], rot = (v.rot||0) % 360;
-    h += `<div class="mag${vid===selMag?" sel":""}" data-m="${vid}" style="left:${v.mx}%;top:${v.my}%;--rot:${rot}deg;--trot:${rot===180?180:0}deg">
+    h += `<div class="mag${vid===selMag?" sel":""}${found.vid===vid && Date.now()<found.until?" found":""}" data-m="${vid}" style="left:${v.mx}%;top:${v.my}%;--rot:${rot}deg;--trot:${rot===180?180:0}deg">
       <div class="body"></div><div class="tx">${esc(v.name)}</div></div>`;
   }
   for(const [id,n] of Object.entries(notes)){
@@ -638,7 +668,7 @@ function renderCars(){
 }
 function carRow(vid){
   const v = vehicles[vid], moved = inGarage(v.loc) && v.loc !== v.home;
-  return `<div class="row ${moved?"moved":""} ${v.loc===OUT?"isout":""} ${!inGarage(v.loc)&&v.loc!==OUT?"gone":""}">
+  return `<div class="row ${moved?"moved":""} ${v.loc===OUT?"isout":""} ${!inGarage(v.loc)&&v.loc!==OUT?"gone":""} ${found.cvid===vid && Date.now()<found.until?"found":""}" data-row="${vid}">
     <div class="meta"><b>${esc(v.name)}</b><small>定位置：${v.home?esc(slotLabel(v.home)):"なし"} ／ 現在：${esc(locLabel(v.loc))}</small></div>
     <select data-car="${vid}">${locOptions(v.loc||"")}</select></div>`;
 }
@@ -696,8 +726,56 @@ $("#blockPanel").addEventListener("click", e=>{
   const sid = e.target.dataset.ub; if(!sid) return;
   if(confirm(`${slotLabel(sid)} の使用禁止を解除しますか？`)) unblockSlot(sid);
 });
+/* ---------- 車両検索 ---------- */
+function chipOf(v){
+  if(inGarage(v.loc)) return `<span class="chip ${v.loc===v.home?"in":"mv"}">${esc(slotLabel(v.loc))}</span>`;
+  if(v.loc === OUT) return `<span class="chip out">枠外（マグネット）</span>`;
+  return `<span class="chip aw">${esc(locLabel(v.loc))}</span>`;
+}
+function renderFind(){
+  const cur = $("#findSel").value, vids = sortedVids();
+  $("#findSel").innerHTML = `<option value="">— 車両を選んでください（${vids.length}台） —</option>` +
+    vids.map(v=>`<option value="${v}" ${v===cur?"selected":""}>${esc(vehicles[v].name)}　…　${esc(locLabel(vehicles[v].loc))}</option>`).join("");
+  $("#findList").innerHTML = vids.map(v=>`<button class="frow" data-f="${v}"><b>${esc(vehicles[v].name)}</b>${chipOf(vehicles[v])}</button>`).join("");
+  if(cur && vehicles[cur]) showFindRes(cur);
+}
+function showFindRes(vid){
+  const v = vehicles[vid];
+  $("#findRes").innerHTML = !v ? "" : inGarage(v.loc) || v.loc === OUT
+    ? `📍 ${esc(v.name)} は <span style="color:#c2410c">${esc(locLabel(v.loc))}</span> にあります（定位置：${v.home?esc(slotLabel(v.home)):"なし"}）`
+    : `<span class="away">🚚 ${esc(v.name)} は今 <b>${esc(locLabel(v.loc))}</b> です。「車両」タブの出庫先で点滅します。</span>`;
+}
+function findCar(vid){
+  const v = vehicles[vid]; if(!v) return;
+  showFindRes(vid);
+  if(!inGarage(v.loc) && v.loc !== OUT){
+    // 出庫先にいる車：「車両」タブの出庫先の中の該当車両を点滅させる
+    found = {sid:null, vid:null, cvid:vid, until: Date.now() + 4000};
+    document.querySelector('.tabs button[data-v="cars"]').click();
+    renderCars();
+    requestAnimationFrame(()=>{ document.querySelector(`#carList [data-row="${vid}"]`)?.scrollIntoView({block:"center", behavior:"smooth"}); });
+    toast(`${v.name} は ${locLabel(v.loc)} にあります`);
+    setTimeout(()=>{ if(Date.now() >= found.until) renderCars(); }, 4100);
+    return;
+  }
+  found = {sid: inGarage(v.loc) ? v.loc : null, vid: v.loc === OUT ? vid : null, cvid:null, until: Date.now() + 4000};
+  selMag = null; selNote = null;
+  showMap(); renderMap();
+  requestAnimationFrame(()=>{
+    const el = found.sid ? document.querySelector(`.slot[data-s="${found.sid}"]`) : document.querySelector(`.mag[data-m="${vid}"]`);
+    const wrap = $("#mapwrap"); if(!el) return;
+    const map = $("#map").getBoundingClientRect(), r = el.getBoundingClientRect();
+    wrap.scrollTo({left: r.left - map.left + r.width/2 - wrap.clientWidth/2, top: r.top - map.top + r.height/2 - wrap.clientHeight/2, behavior:"smooth"});
+    wrap.scrollIntoView({block:"nearest", behavior:"smooth"});
+  });
+  toast(`${v.name} は ${locLabel(v.loc)} にあります`);
+  setTimeout(()=>{ if(Date.now() >= found.until) renderMap(); }, 4100);
+}
+$("#findSel").addEventListener("change", e=>{ if(e.target.value) findCar(e.target.value); else $("#findRes").innerHTML = ""; });
+$("#findList").addEventListener("click", e=>{ const b = e.target.closest("[data-f]"); if(b){ $("#findSel").value = b.dataset.f; findCar(b.dataset.f); } });
+
 function renderAll(){
-  renderMap(); renderList(); renderCars(); renderLog(); renderBlocked();
+  renderMap(); renderList(); renderCars(); renderLog(); renderBlocked(); renderFind();
   if(!$("#v-set").classList.contains("on")) draft = null;
 }
 
