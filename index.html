@@ -131,6 +131,22 @@ main{padding:10px;max-width:1400px;margin:0 auto;padding-bottom:calc(30px + env(
 .bprow .mgok{grid-column:2/4;font-size:13px;color:var(--magtext);font-weight:700}
 @media (max-width:600px){ .bprow{grid-template-columns:auto 1fr} .bprow .unb,.bprow .mgb,.bprow .mgok{grid-column:1/3} .bprow small{grid-column:1/3} }
 
+/* ---- グループの見やすい箱（枠一覧・車両） ---- */
+.gcard{border-radius:14px;margin:14px 0;overflow:hidden;border:2px solid var(--gc);background:var(--gl);box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.gcard>.gh{background:var(--gc);color:var(--gt,#fff);font-weight:800;font-size:17px;padding:10px 14px;display:flex;align-items:center;gap:10px}
+.gcard>.gh .n{margin-left:auto;background:rgba(255,255,255,.3);border-radius:99px;padding:2px 12px;font-size:14px;white-space:nowrap}
+.gcard>.gb{padding:10px}
+.gcard>.gb>.none{margin:2px 4px;color:var(--sub);font-size:13px}
+.gcard.sub{margin:10px 0;border-width:2px}
+.gcard.sub>.gh{font-size:15px;padding:8px 12px}
+.gcard.sub.zero{opacity:.7}
+.gcard.sub.zero>.gb{padding:6px 12px}
+.gcard .row{box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.awaygrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:0 12px}
+.gcard .list{grid-template-columns:repeat(auto-fill,minmax(360px,1fr))}
+.gcard.sub .list{grid-template-columns:1fr}
+@media (max-width:600px){ .awaygrid{grid-template-columns:1fr} .gcard .list{grid-template-columns:1fr} }
+
 /* ---- 車両検索 ---- */
 .findbox select{width:100%;font-size:18px;padding:12px;border-radius:12px;border:2px solid var(--accent);background:#fff;min-height:52px}
 .findres{margin-top:10px;font-size:15px;font-weight:700}
@@ -363,7 +379,7 @@ const SLOTS = [
   {id:"I", lt:"I", x:590, y:980, w:115, h:320, v:1, def:"HM-2",  lp:"b"},
   {id:"H", lt:"H", x:810, y:980, w:360, h:320, v:0, def:"HC-4",  lp:"r"},
   {id:"X1", x:230, y:1480, w:300, h:135, v:0, def:"AK-56"},
-  {id:"X2", x:560, y:1480, w:295, h:135, v:0, def:"デリカー"},
+  {id:"X2", x:560, y:1480, w:295, h:135, v:0, def:"デリカ1"},
   {id:"X3", x:870, y:1480, w:295, h:135, v:0, def:"AK-13"},
   {id:"S1", x:1380, y:415, w:235, h:80, v:0, def:"SS-1"},
   {id:"S2", x:1380, y:495, w:235, h:78, v:0, def:"SS-2"},
@@ -389,8 +405,16 @@ const OUT = "out";
 const AWAY = ["留置・出張","稼働中","千代田","技研","第７共同ビル","多摩","地方局","工場入"];
 /* 名前を変えた出庫先（古い名前 → 新しい名前）。保存済みのデータも自動で置き換えます */
 const AWAY_RENAME = {"第7":"第７共同ビル"};
-const DEFAULT_AWAY = "稼働中";               // 枠を空けたときなどに最初に選ばれる出庫先
+/* 名前を変えた車両（古い名前 → 新しい名前）。保存済みのデータも自動で置き換えます */
+const CAR_RENAME = {"デリカー":"デリカ1"};
+const DEFAULT_AWAY = "稼働中";
+/* 出庫先ごとの色（見出しの色, 薄い背景色）。AWAY と同じ順番 */
+const AWAY_COLORS = [["#7c3aed","#f3effe"],["#16a34a","#ecfdf3"],["#2563eb","#eef4ff"],["#0891b2","#ecfeff"],
+                     ["#b45309","#fff7e6"],["#db2777","#fdf0f6"],["#ea580c","#fff3ec"],["#4b5563","#f3f4f6"]];
+const awayColor = c => AWAY_COLORS[AWAY.indexOf(c) % AWAY_COLORS.length] || ["#4b5563","#f3f4f6"];               // 枠を空けたときなどに最初に選ばれる出庫先
 const AW = c => "away:" + c;                 // 保存する値
+const gcard = (title, n, unit, gc, gl, gt, body, cls="") =>
+  `<section class="gcard ${cls}" style="--gc:${gc};--gl:${gl};${gt?`--gt:${gt};`:""}"><div class="gh">${title}<span class="n">${n}${unit}</span></div><div class="gb">${body}</div></section>`;
 const isAway = loc => typeof loc === "string" && loc.startsWith("away:");
 const awayName = loc => isAway(loc) ? loc.slice(5) : "";
 const inGarage = loc => !!SLOT[loc];
@@ -418,7 +442,7 @@ function seed(){
 }
 // 旧版（assign形式）のデータを車ごとの場所へ移す
 function fixLoc(loc){ if(!loc) return AW(DEFAULT_AWAY); if(isAway(loc) && AWAY_RENAME[awayName(loc)]) return AW(AWAY_RENAME[awayName(loc)]); return loc; }
-function fixNullLoc(vs){ for(const k in vs||{}) vs[k].loc = fixLoc(vs[k].loc); return vs; }
+function fixNullLoc(vs){ for(const k in vs||{}){ vs[k].loc = fixLoc(vs[k].loc); if(CAR_RENAME[vs[k].name]) vs[k].name = CAR_RENAME[vs[k].name]; } return vs; }
 function migrate(vs, assign){
   if(!vs) return vs;
   const hasLoc = Object.values(vs).some(v => "loc" in v);
@@ -622,15 +646,18 @@ function carOptions(forSid){
 }
 function renderList(){
   let h = "";
+  const look = {"3F車庫":{title:titles.left, gc:"#f6e70f", gl:"#fffde6", gt:"#1f2a37"}, "検車室前":{title:titles.right, gc:"#1d4ed8", gl:"#eef4ff", gt:"#fff"}};
   for(const area of ["3F車庫","検車室前"]){
-    h += `<h2>${area}</h2><div class="list">`;
-    for(const s of SLOTS.filter(x=>x.area===area)){
+    const L = look[area], list = SLOTS.filter(x=>x.area===area);
+    let body = `<div class="list">`;
+    for(const s of list){
       const cars = carsIn(s.id), home = homeVidOf(s.id), moved = cars[0] && cars[0] !== home, blk = blocks[s.id];
-      h += `<div class="row ${blk?"blk":moved?"moved":""}"><span class="tag ${s.lt?"":"plain"}">${s.lt || "枠"}</span>
+      body += `<div class="row ${blk?"blk":moved?"moved":""}"><span class="tag ${s.lt?"":"plain"}">${s.lt || "枠"}</span>
         <div class="meta"><b>${esc(slotLabel(s.id))}</b><small>定位置：${home?esc(vehicles[home].name):"なし"}${blk?" ／ 使用禁止"+(blk.reason?"："+esc(blk.reason):""):""}${cars.length>1?" ／ ⚠2台":""}</small></div>
         <select data-s="${s.id}">${carOptions(s.id)}</select></div>`;
     }
-    h += `</div>`;
+    body += `</div>`;
+    h += gcard(`🅿 ${esc(L.title)}`, list.length, "枠", L.gc, L.gl, L.gt, body);
   }
   $("#slotList").innerHTML = h;
 }
@@ -651,19 +678,21 @@ function locOptions(cur){
 }
 function renderCars(){
   const vids = sortedVids();
-  const sec = (title, list, empty) => `<h2>${title} ${list.length}台</h2><div class="list">` + (list.length ? list.map(carRow).join("") : `<p class="count">${empty||"なし"}</p>`) + `</div>`;
-  let h = sec("枠外（マグネット）", vids.filter(v=>vehicles[v].loc===OUT));
+  const rows = list => list.length ? `<div class="list">${list.map(carRow).join("")}</div>` : `<p class="none">なし</p>`;
+  const outs = vids.filter(v=>vehicles[v].loc===OUT);
+  let h = gcard("🧲 枠外（マグネット）", outs.length, "台", "#1d4ed8", "#eef4ff", "#fff", rows(outs));
   const awayAll = vids.filter(v=>isAway(vehicles[v].loc));
-  h += `<div class="grp"><h2>🚚 出庫先 ${awayAll.length}台</h2>`;
-  if(!awayAll.length) h += `<p class="count">出庫先にいる車はありません</p>`;
+  let inner = `<div class="awaygrid">`;
   for(const c of AWAY){
-    const list = vids.filter(v=>vehicles[v].loc===AW(c));
-    if(list.length) h += `<h3>${esc(c)} ${list.length}台</h3><div class="list">${list.map(carRow).join("")}</div>`;
+    const list = vids.filter(v=>vehicles[v].loc===AW(c)), [gc, gl] = awayColor(c);
+    inner += gcard(esc(c), list.length, "台", gc, gl, "#fff", rows(list), "sub" + (list.length ? "" : " zero"));
   }
-  h += `</div>`;
+  inner += `</div>`;
+  h += gcard("🚚 出庫先", awayAll.length, "台", "#374151", "#f9fafb", "#fff", inner);
   const unset = vids.filter(v=>!inGarage(vehicles[v].loc) && vehicles[v].loc!==OUT && !isAway(vehicles[v].loc));
-  if(unset.length) h += sec("未設定", unset);
-  h += sec("車庫の枠にある車両", vids.filter(v=>inGarage(vehicles[v].loc)));
+  if(unset.length) h += gcard("❓ 未設定", unset.length, "台", "#6b7280", "#f3f4f6", "#fff", rows(unset));
+  const ins = vids.filter(v=>inGarage(vehicles[v].loc));
+  h += gcard("🅿 車庫の枠にある車両", ins.length, "台", "#15803d", "#f0fdf4", "#fff", rows(ins));
   $("#carList").innerHTML = h;
 }
 function carRow(vid){
@@ -1054,7 +1083,8 @@ async function start(){
         await root.child("assign").remove();
       }
       { const cur = (await root.child("vehicles").get()).val() || {}, u = {};
-        for(const k in cur){ const f = fixLoc(cur[k].loc); if(f !== cur[k].loc) u[`${k}/loc`] = f; }
+        for(const k in cur){ const f = fixLoc(cur[k].loc); if(f !== cur[k].loc) u[`${k}/loc`] = f;
+          if(CAR_RENAME[cur[k].name]) u[`${k}/name`] = CAR_RENAME[cur[k].name]; }
         if(Object.keys(u).length) await root.child("vehicles").update(u); }
       root.child("vehicles").on("value", s=>{ vehicles = s.val() || {}; renderAll(); });
       root.child("blocks").on("value", s=>{ blocks = s.val() || {}; renderAll(); });
