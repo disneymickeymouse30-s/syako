@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>車庫ボード｜3F車庫・検車室前</title>
+<meta name="theme-color" content="#1f2a37">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+:root{
+  --bg:#eef1f4; --card:#fff; --ink:#1f2a37; --sub:#6b7785; --line:#2b2b2b;
+  --yellow:#f6e70f; --moved:#ff8a1f; --ok:#1d9e6b; --accent:#2563eb;
+  --mag:#dbeafe; --magline:#1d4ed8; --magtext:#1e3a8a;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI","Meiryo",sans-serif;
+  -webkit-text-size-adjust:100%}
+header{position:sticky;top:0;z-index:20;background:var(--ink);color:#fff;
+  padding:calc(env(safe-area-inset-top) + 8px) 12px 0}
+.top{display:flex;align-items:center;gap:8px}
+.top h1{font-size:17px;margin:0;flex:1;white-space:nowrap}
+.sync{font-size:12px;padding:4px 10px;border-radius:99px;background:#374151;white-space:nowrap}
+.sync.on{background:var(--ok)} .sync.local{background:#b45309}
+.tabs{display:flex;gap:2px;margin-top:6px;overflow-x:auto}
+.tabs button{flex:1;min-width:60px;border:0;background:transparent;color:#cbd5e1;font-size:15px;
+  padding:12px 6px;border-bottom:3px solid transparent;cursor:pointer;font-weight:700}
+.tabs button.on{color:#fff;border-bottom-color:var(--yellow)}
+main{padding:10px;max-width:1400px;margin:0 auto;padding-bottom:calc(30px + env(safe-area-inset-bottom))}
+.view{display:none}.view.on{display:block}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.bar .grow{flex:1}
+.btn{border:1px solid #cbd5e1;background:#fff;color:var(--ink);border-radius:10px;padding:10px 14px;
+  font-size:15px;cursor:pointer;font-weight:700;min-height:44px}
+.btn:disabled{opacity:.4}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.blue{background:var(--mag);border-color:var(--magline);color:var(--magtext)}
+.btn.danger{color:#b91c1c;border-color:#fca5a5}
+.btn.sq{min-width:44px;padding:8px}
+.summary{display:flex;gap:6px;flex-wrap:wrap;font-size:13px;font-weight:700}
+.summary span{background:#fff;border-radius:99px;padding:5px 10px;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.legend{font-size:12px;color:var(--sub);display:flex;gap:10px;flex-wrap:wrap;margin:8px 2px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:4px}
+.legend i.mg{background:var(--mag);border:1px solid var(--magline);clip-path:polygon(0 0,75% 0,100% 50%,75% 100%,0 100%);width:16px}
+
+/* ---- マップ ---- */
+.mapwrap{overflow:auto;background:#fff;border-radius:14px;box-shadow:0 1px 3px rgba(0,0,0,.08);
+  -webkit-overflow-scrolling:touch;max-height:calc(100vh - 210px)}
+.map{position:relative;aspect-ratio:2232/1652;container-type:inline-size;
+  background:#f7f9fb;width:var(--mapw,100%);min-width:100%;user-select:none;-webkit-user-select:none}
+.map .sec{position:absolute;background:var(--yellow);font-weight:800;display:flex;align-items:center;
+  justify-content:center;font-size:3.2cqw;letter-spacing:.05em}
+.map .divider{position:absolute;background:var(--line)}
+.map .hatch{position:absolute;border:2px solid var(--line);
+  background:repeating-linear-gradient(135deg,#fff 0 6px,#333 6px 9px)}
+.map .note{position:absolute;font-size:1.05cqw;color:#444;background:#fff;border:1px solid #bbb;
+  padding:.2cqw .4cqw;border-radius:.3cqw;white-space:nowrap}
+.map .note.v{writing-mode:vertical-rl;white-space:nowrap}
+.slot{position:absolute;border:max(1.5px,.18cqw) solid var(--line);background:#fff;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;padding:.3cqw;transition:transform .08s,background .2s;
+  -webkit-tap-highlight-color:transparent;overflow:visible}
+.slot:hover{background:#f0f7ff}
+.slot:active{transform:scale(.97)}
+.slot .lt{position:absolute;background:var(--yellow);font-weight:800;font-size:1.9cqw;line-height:1;
+  padding:.25cqw .45cqw;border-radius:.2cqw}
+.slot .nm{max-width:100%;max-height:100%;overflow:hidden;font-weight:700;font-size:1.55cqw;line-height:1.15;text-align:center;word-break:break-all}
+.slot.v .nm{writing-mode:vertical-rl;text-orientation:upright;letter-spacing:-.05em}
+.slot .home{position:absolute;font-size:.85cqw;color:#9a3412;font-weight:700;white-space:nowrap}
+.slot.moved{background:#fff4e8;border-color:var(--moved)}
+.slot.moved .nm{color:#c2410c}
+.slot.dup{background:#fecaca;border-color:#dc2626}
+.slot.empty{background:repeating-linear-gradient(45deg,#f3f4f6 0 8px,#e5e7eb 8px 16px)}
+.slot.empty .nm{color:#8b95a1;font-weight:600}
+.slot .nm .hn{display:block;font-size:.95cqw;font-weight:700;color:#6b7280;margin-top:.25cqw;letter-spacing:0}
+.slot.v .nm .hn{margin:0 .25cqw 0 0}
+.slot.blocked{background:#fde2e2;border-color:#ef4444}
+.slot.blocked .nm{color:#b91c1c}
+.slot.blocked .nm .hn{color:#9f1239}
+.slot.flash{animation:fl 1.2s}
+@keyframes fl{0%{background:#fde68a}100%{}}
+
+/* ---- マグネット（五角形：とがった側＝車の前） ---- */
+.mag{position:absolute;width:6.2cqw;height:2.3cqw;transform:translate(-50%,-50%) rotate(var(--rot,0deg));
+  touch-action:none;cursor:grab;z-index:5;filter:drop-shadow(0 .15cqw .2cqw rgba(0,0,0,.35));
+  -webkit-tap-highlight-color:transparent}
+.mag .body{position:absolute;inset:0;background:var(--magline);
+  clip-path:polygon(0 0,76% 0,100% 50%,76% 100%,0 100%)}
+.mag .body::after{content:"";position:absolute;inset:max(1.5px,.18cqw);background:var(--mag);
+  clip-path:polygon(0 0,76% 0,100% 50%,76% 100%,0 100%)}
+.mag .tx{position:absolute;left:0;right:22%;top:0;bottom:0;display:flex;align-items:center;justify-content:center;
+  font-size:1.05cqw;font-weight:800;color:var(--magtext);white-space:nowrap;overflow:hidden;
+  transform:rotate(var(--trot,0deg))}
+.mag.sel{z-index:7}
+.mag.sel .body{background:#f59e0b}
+.mag.drag{cursor:grabbing;z-index:8;opacity:.9}
+.magbar{position:absolute;z-index:9;transform:translate(-50%,calc(-100% - 2.4cqw));display:flex;gap:6px;
+  background:#111827;padding:6px;border-radius:12px;box-shadow:0 6px 18px rgba(0,0,0,.3)}
+.magbar button{border:0;border-radius:9px;background:#fff;color:#111827;font-weight:800;font-size:14px;
+  min-width:44px;min-height:44px;padding:0 10px;cursor:pointer;white-space:nowrap}
+.magbar button.rot{background:#fde68a;font-size:20px}
+.magbar b{color:#fff;font-size:13px;align-self:center;padding:0 4px;white-space:nowrap}
+
+/* ---- 使用禁止の一覧（マップの下） ---- */
+.bp{background:#fff;border-radius:12px;padding:12px 14px;margin-top:10px;box-shadow:0 1px 3px rgba(0,0,0,.08);border-left:5px solid #ef4444}
+.bp h3{margin:0 0 4px;font-size:16px;color:#b91c1c}
+.bp .none{font-size:13px;color:var(--sub);margin:4px 0 0}
+.bprow{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;padding:10px 0;border-top:1px solid #f1f1f1}
+.bprow:first-of-type{border-top:0}
+.bprow .bt{background:#fde2e2;color:#b91c1c;border:1px solid #ef4444;font-weight:800;border-radius:8px;padding:8px 10px;white-space:nowrap;font-size:15px}
+.bprow input{font-size:16px;padding:10px;border-radius:8px;border:1px solid #cbd5e1;min-height:44px;width:100%}
+.bprow small{grid-column:2/3;color:var(--sub);font-size:12px;margin-top:-4px}
+.bprow .mgb{grid-column:2/4;justify-self:start}
+.bprow .mgok{grid-column:2/4;font-size:13px;color:var(--magtext);font-weight:700}
+@media (max-width:600px){ .bprow{grid-template-columns:auto 1fr} .bprow .unb,.bprow .mgb,.bprow .mgok{grid-column:1/3} .bprow small{grid-column:1/3} }
+
+/* ---- 一覧 ---- */
+.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px}
+.row{background:var(--card);border-radius:12px;padding:10px 12px;display:flex;align-items:center;gap:10px;
+  box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.row .tag{min-width:46px;text-align:center;font-weight:800;background:var(--yellow);border-radius:6px;padding:4px 6px;font-size:14px}
+.row .tag.plain{background:#e5e7eb;font-size:11px;font-weight:700}
+.row .meta{flex:1;min-width:0}
+.row .meta b{display:block;font-size:14px}
+.row .meta small{color:var(--sub);font-size:12px}
+.row select{font-size:16px;padding:9px;border-radius:8px;border:1px solid #cbd5e1;max-width:170px;background:#fff;min-height:44px}
+.row.moved{outline:2px solid var(--moved)}
+.row.isout{outline:2px solid var(--magline)}
+.row.gone .meta b{color:#6b7280}
+.awayrow{grid-column:1/3;display:flex;gap:8px;align-items:center;background:#f3f4f6;border-radius:12px;padding:8px}
+.awayrow label{font-size:13px;color:var(--sub);white-space:nowrap}
+.awayrow select{flex:1;min-width:0;font-size:16px;padding:10px;border-radius:10px;border:1px solid #cbd5e1;background:#fff;min-height:44px}
+.magbar{flex-wrap:wrap;max-width:min(360px,90vw);justify-content:center}
+.magbar button.aw{background:#e5e7eb;font-size:13px}
+.summary span.aw{color:#374151;background:#f3f4f6}
+.grp{background:#fff;border-radius:14px;padding:4px 12px 12px;margin:8px 0;box-shadow:0 1px 3px rgba(0,0,0,.06);border-left:5px solid #6b7280}
+.grp>h2{margin:12px 2px 4px;color:#374151;font-size:17px}
+.grp h3{font-size:14px;margin:12px 4px 6px;color:var(--sub)}
+.grp .list .row{box-shadow:none;border:1px solid #eef0f3}
+.row.blk{background:#fff1f1;outline:2px solid #ef4444}
+h2{font-size:15px;margin:18px 4px 8px;color:var(--sub)}
+.count{font-size:13px;color:var(--sub)}
+
+/* ---- 履歴 ---- */
+.log{background:#fff;border-radius:12px;overflow:hidden}
+.log div{padding:10px 12px;border-bottom:1px solid #eef0f3;font-size:14px}
+.log time{color:var(--sub);font-size:12px;margin-right:8px}
+
+/* ---- ダイアログ ---- */
+dialog{border:0;border-radius:16px;padding:0;width:min(440px,94vw);box-shadow:0 20px 50px rgba(0,0,0,.3)}
+dialog::backdrop{background:rgba(15,23,42,.45)}
+.dlg{padding:16px}
+.dlg h3{margin:0 0 4px;font-size:20px;display:flex;gap:8px;align-items:center}
+.dlg h3 .lt{background:var(--yellow);padding:2px 10px;border-radius:6px}
+.dlg p{margin:0 0 12px;color:var(--sub);font-size:14px;line-height:1.5}
+.dlg select{width:100%;font-size:18px;padding:12px;border-radius:10px;border:1px solid #cbd5e1;background:#fff;min-height:50px}
+.dlg .acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.dlg .acts .wide{grid-column:1/3}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);
+  background:#111827;color:#fff;padding:12px 18px;border-radius:99px;font-size:15px;opacity:0;
+  transition:opacity .25s;pointer-events:none;z-index:50;max-width:92vw;text-align:center}
+.toast.on{opacity:1}
+
+/* ---- 設定 ---- */
+.card{background:#fff;border-radius:14px;padding:14px;margin-bottom:12px}
+.card h3{margin:0 0 8px;font-size:16px}
+.card input.name{width:100%;font-size:16px;padding:10px;border-radius:10px;border:1px solid #cbd5e1}
+.vedit{display:grid;grid-template-columns:1fr 150px 44px;gap:6px;align-items:center;margin-bottom:6px}
+.vedit input,.vedit select{font-size:16px;padding:8px;border-radius:8px;border:1px solid #cbd5e1;width:100%;background:#fff;min-height:44px}
+.vedit button{height:44px;border-radius:8px;border:1px solid #fca5a5;background:#fff;color:#b91c1c;font-size:18px;cursor:pointer}
+@media (max-width:600px){
+  .top h1{font-size:16px}
+  .list{grid-template-columns:1fr}
+  .vedit{grid-template-columns:1fr 112px 44px}
+  .tabs button{font-size:14px}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1>🚗 車庫ボード</h1>
+    <span id="sync" class="sync">接続中…</span>
+  </div>
+  <nav class="tabs">
+    <button data-v="map" class="on">マップ</button>
+    <button data-v="list">枠一覧</button>
+    <button data-v="cars">車両</button>
+    <button data-v="log">履歴</button>
+    <button data-v="set">設定</button>
+  </nav>
+</header>
+
+<main>
+  <section id="v-map" class="view on">
+    <div class="bar">
+      <div class="summary grow" id="summary"></div>
+      <button class="btn sq" id="zoomOut" aria-label="縮小">－</button>
+      <button class="btn sq" id="zoomFit" aria-label="全体">全体</button>
+      <button class="btn sq" id="zoomIn" aria-label="拡大">＋</button>
+    </div>
+    <div class="mapwrap" id="mapwrap"><div class="map" id="map"></div></div>
+    <div class="legend">
+      <span><i style="background:#fff;border:1px solid #333"></i>定位置</span>
+      <span><i style="background:#fff4e8;border:1px solid var(--moved)"></i>定位置以外</span>
+      <span><i style="background:#e5e7eb"></i>空き</span>
+      <span><i style="background:#fecaca;border:1px solid #dc2626"></i>2台入っている</span>
+      <span><i class="mg"></i>枠外（とがった側＝車の前）</span>
+      <span><i style="background:#fde2e2;border:1px solid #ef4444"></i>使用禁止</span>
+    </div>
+    <p class="count">枠をタップ → 車両を選ぶ。枠外の車はマグネットを指でドラッグ、タップで回転・定位置へ・出庫先へ。</p>
+    <div class="bp" id="blockPanel"></div>
+  </section>
+
+  <section id="v-list" class="view"><div id="slotList"></div></section>
+  <section id="v-cars" class="view"><div id="carList"></div></section>
+  <section id="v-log" class="view"><div class="log" id="log"></div></section>
+
+  <section id="v-set" class="view">
+    <div class="card">
+      <h3>あなたの表示名（履歴に記録されます）</h3>
+      <input id="myName" class="name" placeholder="例：パグ">
+    </div>
+    <div class="card">
+      <h3>車両の登録（名前と定位置）</h3>
+      <div id="vEdit"></div>
+      <div class="bar" style="margin-top:8px">
+        <button class="btn" id="addCar">＋ 車両を追加</button>
+        <span class="grow"></span>
+        <button class="btn primary" id="saveCars">保存</button>
+      </div>
+    </div>
+    <div class="card">
+      <h3>一括操作</h3>
+      <div class="bar"><button class="btn danger" id="resetAll">全車両を定位置に戻す</button></div>
+    </div>
+    <div class="card">
+      <h3>接続情報</h3>
+      <p class="count" id="connInfo"></p>
+    </div>
+  </section>
+</main>
+
+<dialog id="dlg">
+  <form method="dialog" class="dlg">
+    <h3 id="dTitle"></h3>
+    <p id="dSub"></p>
+    <select id="dSel"></select>
+    <div class="acts">
+      <button class="btn" value="home" id="dHome">定位置の車に戻す</button>
+      <button class="btn blue" value="out" id="dOut">枠外に置く（マグネット）</button>
+      <div class="awayrow"><label>出庫先</label><select id="dAway"></select><button class="btn" value="clear">空ける</button></div>
+      <button class="btn" value="cancel">キャンセル</button>
+      <button class="btn primary" value="ok">決定</button>
+    </div>
+  </form>
+</dialog>
+<div class="toast" id="toast"></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://res.cdn.office.net/teams-js/2.22.0/js/MicrosoftTeams.min.js"></script>
+<script>
+/* =========================================================
+   ① ここにFirebaseの設定を貼り付けてください（共有に必要）
+   ========================================================= */
+const FIREBASE_CONFIG = {
+  apiKey: "",
+  authDomain: "",
+  databaseURL: "",
+  projectId: "",
+  appId: ""
+};
+const DB_ROOT = "garage3f";
+
+/* ---------- 車庫図（写真 2232×1652px を基準にした座標） ---------- */
+const W = 2232, H = 1652;
+const SLOTS = [
+  {id:"A", lt:"A", x:25,  y:220, w:160, h:310, v:1, def:"AH-36", lp:"t"},
+  {id:"B", lt:"B", x:185, y:220, w:160, h:310, v:1, def:"AK-58", lp:"t"},
+  {id:"M", lt:"M", x:25,  y:535, w:105, h:300, v:1, def:"AK35",  lp:"b"},
+  {id:"N", lt:"N", x:130, y:535, w:105, h:300, v:1, def:"随伴-1", lp:"b"},
+  {id:"O", lt:"O", x:235, y:535, w:110, h:300, v:1, def:"随伴-2", lp:"b"},
+  {id:"C", lt:"C", x:485, y:280, w:140, h:440, v:1, def:"HC-6",  lp:"t"},
+  {id:"Q", lt:"Q", x:710, y:250, w:280, h:110, v:0, def:"",      lp:"r"},
+  {id:"D", lt:"D", x:710, y:410, w:460, h:135, v:0, def:"4K-1",  lp:"r"},
+  {id:"E", lt:"E", x:710, y:545, w:460, h:125, v:0, def:"4K-5",  lp:"r"},
+  {id:"F", lt:"F", x:710, y:670, w:460, h:130, v:0, def:"HC-5",  lp:"r"},
+  {id:"P", lt:"P", x:390, y:825, w:270, h:130, v:0, def:"AT-17", lp:"l"},
+  {id:"G", lt:"G", x:710, y:825, w:460, h:130, v:0, def:"HC-3",  lp:"r"},
+  {id:"L", lt:"L", x:230, y:980, w:115, h:320, v:1, def:"RS-2",  lp:"b"},
+  {id:"K", lt:"K", x:350, y:980, w:115, h:320, v:1, def:"R-1",   lp:"b"},
+  {id:"J", lt:"J", x:470, y:980, w:115, h:320, v:1, def:"AK-11", lp:"b"},
+  {id:"I", lt:"I", x:590, y:980, w:115, h:320, v:1, def:"HM-2",  lp:"b"},
+  {id:"H", lt:"H", x:810, y:980, w:360, h:320, v:0, def:"HC-4",  lp:"r"},
+  {id:"X1", x:230, y:1480, w:300, h:135, v:0, def:"AK-56"},
+  {id:"X2", x:560, y:1480, w:295, h:135, v:0, def:"デリカー"},
+  {id:"X3", x:870, y:1480, w:295, h:135, v:0, def:"AK-13"},
+  {id:"S1", x:1380, y:415, w:235, h:80, v:0, def:"SS-1"},
+  {id:"S2", x:1380, y:495, w:235, h:78, v:0, def:"SS-2"},
+  {id:"S3", x:1380, y:573, w:235, h:72, v:0, def:"SS-3"},
+  {id:"S4", x:1380, y:645, w:235, h:82, v:0, def:"役員車1"},
+  {id:"S5", x:1380, y:752, w:235, h:78, v:0, def:"会長車"},
+  {id:"S6", x:1380, y:830, w:235, h:82, v:0, def:"役員車2"},
+  {id:"S7", x:1395, y:945, w:95,  h:255, v:1, def:"AHP2"},
+  {id:"S8", x:1515, y:945, w:95,  h:255, v:1, def:"非常送信車"},
+  {id:"R1", x:2095, y:245, w:112, h:235, v:1, def:"FP3"},
+  {id:"R2", x:2095, y:480, w:112, h:235, v:1, def:"FP2"},
+  {id:"R3", x:2095, y:715, w:112, h:240, v:1, def:"FP1"},
+  {id:"R4", x:2105, y:955, w:102, h:250, v:1, def:"アルファード"},
+  {id:"R5", x:2135, y:1230,w:95,  h:105, v:0, def:"ミニキャブ", fs:.8},
+  {id:"R6", x:1890, y:1360,w:115, h:250, v:1, def:"小ルート"},
+  {id:"R7", x:2005, y:1360,w:115, h:250, v:1, def:"ランクル"},
+  {id:"R8", x:2120, y:1360,w:112, h:250, v:1, def:"1BOX 3792"},
+];
+SLOTS.forEach(s => s.area = s.x < 1620 ? "3F車庫" : "検車室前");
+const SLOT = Object.fromEntries(SLOTS.map(s => [s.id, s]));
+const OUT = "out";
+/* 「出庫先」カテゴリの中身（ここを書き換えると出庫先を変更できます） */
+const AWAY = ["留置・出張","稼働中","千代田","技研","第７共同ビル","多摩","地方局","工場入"];
+/* 名前を変えた出庫先（古い名前 → 新しい名前）。保存済みのデータも自動で置き換えます */
+const AWAY_RENAME = {"第7":"第７共同ビル"};
+const DEFAULT_AWAY = "稼働中";               // 枠を空けたときなどに最初に選ばれる出庫先
+const AW = c => "away:" + c;                 // 保存する値
+const isAway = loc => typeof loc === "string" && loc.startsWith("away:");
+const awayName = loc => isAway(loc) ? loc.slice(5) : "";
+const inGarage = loc => !!SLOT[loc];
+
+/* ---------- 状態 ----------
+   vehicles[vid] = {name, home, order, loc, mx, my, rot}
+   loc: 枠ID ／ "out"（枠外・マグネット）／ "away:稼働中" など（出庫先）／ null（未設定）
+   mx,my: マグネット中心（地図の幅・高さに対する％）、rot: 0/90/180/270（0＝前が右） */
+let vehicles = {}, logs = [], blocks = {};   // blocks[枠ID] = {reason, t, by}
+const BLOCK = "__block";
+let db = null;
+const $ = q => document.querySelector(q);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let myName = localStorage.getItem("garage_name") || "";
+
+function seed(){
+  const v = {};
+  SLOTS.forEach((s,i) => {
+    if(!s.def) return;
+    v["v" + String(i+1).padStart(2,"0")] = {name:s.def, home:s.id, order:i, loc:s.id, mx:0, my:0, rot:0};
+  });
+  return v;
+}
+// 旧版（assign形式）のデータを車ごとの場所へ移す
+function fixLoc(loc){ if(!loc) return AW(DEFAULT_AWAY); if(isAway(loc) && AWAY_RENAME[awayName(loc)]) return AW(AWAY_RENAME[awayName(loc)]); return loc; }
+function fixNullLoc(vs){ for(const k in vs||{}) vs[k].loc = fixLoc(vs[k].loc); return vs; }
+function migrate(vs, assign){
+  if(!vs) return vs;
+  const hasLoc = Object.values(vs).some(v => "loc" in v);
+  if(hasLoc) return vs;
+  for(const k in vs){ vs[k].loc = null; vs[k].mx = 0; vs[k].my = 0; vs[k].rot = 0; }
+  if(assign) for(const [sid,vid] of Object.entries(assign)) if(vs[vid]) vs[vid].loc = sid;
+  return vs;
+}
+const sortedVids = () => Object.keys(vehicles).sort((a,b)=>(vehicles[a].order??0)-(vehicles[b].order??0));
+const carsIn = sid => sortedVids().filter(v => vehicles[v].loc === sid);
+const homeVidOf = sid => Object.keys(vehicles).find(k => vehicles[k].home === sid);
+function slotLabel(sid){
+  const s = SLOT[sid]; if(!s) return "?";
+  if(s.lt) return s.lt + "枠";
+  const h = homeVidOf(sid);
+  return (h ? vehicles[h].name : s.def || sid) + "枠";
+}
+function locLabel(loc){ return loc === OUT ? "枠外" : isAway(loc) ? "出庫先・" + awayName(loc) : SLOT[loc] ? slotLabel(loc) : "未設定"; }
+const awayOptions = sel => AWAY.map(c => `<option value="${AW(c)}" ${sel===AW(c)?"selected":""}>${esc(c)}</option>`).join("");
+
+/* ---------- 保存（Firebase / ローカル） ---------- */
+const LOCAL_KEY = "garage_local2_" + DB_ROOT;
+function saveLocal(){ try{ localStorage.setItem(LOCAL_KEY, JSON.stringify({vehicles, blocks, logs:logs.slice(0,200)})); }catch(e){} }
+async function writeBlock(sid, val, logText){
+  if(db){
+    await db.ref(`${DB_ROOT}/blocks/${sid}`).set(val || null);
+    if(logText) db.ref(DB_ROOT+"/log").push({t:Date.now(), by:myName||"名無し", text:logText});
+  }else{
+    if(val) blocks[sid] = val; else delete blocks[sid];
+    if(logText) logs.unshift({t:Date.now(), by:myName||"名無し", text:logText});
+    saveLocal(); renderAll();
+  }
+}
+function blockSlot(sid){
+  if(blocks[sid]) return;
+  const cars = carsIn(sid), label = slotLabel(sid);
+  if(cars.length){
+    const patch = {}; cars.forEach(v => patch[v] = {loc:AW(DEFAULT_AWAY)});
+    writeCars(patch, `${cars.map(v=>vehicles[v].name).join("、")} を${DEFAULT_AWAY}に（${label}を使用禁止にするため）`);
+  }
+  writeBlock(sid, {reason:"", t:Date.now(), by:myName||"名無し"}, `${label} を使用禁止に`);
+  toast(`${label} を使用禁止にしました。マップの下で理由の入力や、定位置の車のマグネット化ができます`); flash(sid);
+}
+function unblockSlot(sid, silent){
+  if(!blocks[sid]) return;
+  writeBlock(sid, null, `${slotLabel(sid)} の使用禁止を解除`);
+  if(!silent) toast(`${slotLabel(sid)} の使用禁止を解除しました`);
+}
+// patch: { vid: {loc, mx, my, rot, ...} }
+async function writeCars(patch, logText){
+  if(db){
+    const u = {};
+    for(const [vid,p] of Object.entries(patch)) for(const [k,v] of Object.entries(p)) u[`vehicles/${vid}/${k}`] = v ?? null;
+    await db.ref(DB_ROOT).update(u);
+    if(logText) db.ref(DB_ROOT+"/log").push({t:Date.now(), by:myName||"名無し", text:logText});
+  }else{
+    for(const [vid,p] of Object.entries(patch)) Object.assign(vehicles[vid], p);
+    if(logText) logs.unshift({t:Date.now(), by:myName||"名無し", text:logText});
+    saveLocal(); renderAll();
+  }
+}
+
+/* ---------- 操作 ---------- */
+// 枠に車を置く（その枠にいた別の車は出庫先 away へ、選んだ車は元の場所から自動で移動）
+function placeInSlot(sid, vid, away){
+  away = away || AW(DEFAULT_AWAY);
+  if(blocks[sid]) unblockSlot(sid, true);
+  const patch = {}; const notes = [];
+  for(const other of carsIn(sid)) if(other !== vid){ patch[other] = {loc:away}; notes.push(`${vehicles[other].name}は出庫先・${awayName(away)}へ`); }
+  let text;
+  if(vid){
+    const from = vehicles[vid].loc;
+    if(from === sid && !notes.length) return;
+    patch[vid] = {loc:sid};
+    text = `${vehicles[vid].name} → ${slotLabel(sid)}（${locLabel(from)}から）`;
+  }else{
+    if(!notes.length) return;
+    text = `${slotLabel(sid)} を空きに`;
+  }
+  if(notes.length) text += " ／ " + notes.join("、");
+  writeCars(patch, text); toast(text); flash(sid);
+}
+// 枠外（マグネット）へ
+function putOutside(vid, near){
+  const v = vehicles[vid]; if(!v) return;
+  let mx = 50, my = 50;
+  if(v.loc === OUT){ toast("すでに枠外にあります。マグネットをドラッグして動かせます"); selMag = vid; renderMap(); return; }
+  const base = SLOT[near] || SLOT[v.loc] || SLOT[v.home];
+  if(base){
+    mx = (base.x + base.w + 70) / W * 100;  my = (base.y + base.h/2) / H * 100;
+    if(mx > 97) mx = (base.x - 70) / W * 100;
+  }
+  mx = Math.min(96, Math.max(4, mx)); my = Math.min(96, Math.max(4, my));
+  selMag = vid; magAway = false;
+  writeCars({[vid]:{loc:OUT, mx:+mx.toFixed(2), my:+my.toFixed(2), rot:v.rot||0}}, `${v.name} を枠外に置いた（${locLabel(v.loc)}から）`);
+  toast(`${v.name} を枠外に置きました。停めた位置へドラッグしてください`);
+  showMap();
+}
+function setAway(vid, away){
+  const v = vehicles[vid]; if(!v || v.loc === away) return;
+  writeCars({[vid]:{loc:away}}, `${v.name} → 出庫先・${awayName(away)}（${locLabel(v.loc)}から）`);
+  toast(`${v.name} を出庫先「${awayName(away)}」にしました`);
+}
+function backHome(vid){
+  const v = vehicles[vid]; if(!v) return;
+  if(!v.home || !SLOT[v.home]){ toast("この車には定位置がありません"); return; }
+  placeInSlot(v.home, vid);
+}
+
+/* ---------- 描画 ---------- */
+const pct = (n,b) => (n/b*100).toFixed(3)+"%";
+let selMag = null, dragging = false, pendingRender = false, magAway = false;
+function renderMap(){
+  if(dragging){ pendingRender = true; return; }
+  let h = "";
+  h += `<div class="sec" style="left:${pct(22,W)};top:${pct(15,H)};width:${pct(1125,W)};height:${pct(110,H)}">3F車庫　2024年7月〜</div>`;
+  h += `<div class="sec" style="left:${pct(1630,W)};top:${pct(15,H)};width:${pct(525,W)};height:${pct(110,H)}">検車室前</div>`;
+  h += `<div class="divider" style="left:${pct(1617,W)};top:0;width:${pct(6,W)};height:100%"></div>`;
+  h += `<div class="hatch" style="left:${pct(390,W)};top:${pct(305,H)};width:${pct(52,W)};height:${pct(470,H)}"></div>`;
+  h += `<div class="note v" style="left:${pct(1292,W)};top:${pct(45,H)}">駐車禁止！10:00〜18:30</div>`;
+  h += `<div class="note" style="left:${pct(80,W)};top:${pct(935,H)}">高さ3.1mまで</div>`;
+  for(const s of SLOTS){
+    const cars = carsIn(s.id), vid = cars[0], home = homeVidOf(s.id), blk = !!blocks[s.id];
+    const cls = ["slot", s.v?"v":"", blk?"blocked":(!vid?"empty":""), !blk && cars.length>1?"dup":(!blk && vid && vid!==home?"moved":"")].join(" ");
+    let lt = "";
+    if(s.lt){
+      const lpos = {t:"left:50%;top:-1px;transform:translate(-50%,-55%)", b:"left:50%;bottom:-1px;transform:translate(-50%,55%)",
+                    r:"right:.6cqw;top:50%;transform:translateY(-50%)", l:"left:.6cqw;top:50%;transform:translateY(-50%)"}[s.lp||"t"];
+      lt = `<span class="lt" style="${lpos}">${s.lt}</span>`;
+    }
+    const hn = home ? `<small class="hn">定：${esc(vehicles[home].name)}</small>` : "";
+    const nm = blk ? `使用禁止${hn}` : !vid ? `空き${hn}` : esc(vehicles[vid].name) + (cars.length>1 ? `＋${cars.length-1}` : "");
+    const homeTxt = vid && vid!==home && home ? `<span class="home" style="left:.4cqw;top:.3cqw">定:${esc(vehicles[home].name)}</span>` : "";
+    h += `<div class="${cls}" data-s="${s.id}" style="left:${pct(s.x,W)};top:${pct(s.y,H)};width:${pct(s.w,W)};height:${pct(s.h,H)}">${lt}${homeTxt}<span class="nm">${nm}</span></div>`;
+  }
+  for(const vid of sortedVids().filter(v => vehicles[v].loc === OUT)){
+    const v = vehicles[vid], rot = (v.rot||0) % 360;
+    h += `<div class="mag${vid===selMag?" sel":""}" data-m="${vid}" style="left:${v.mx}%;top:${v.my}%;--rot:${rot}deg;--trot:${rot===180?180:0}deg">
+      <div class="body"></div><div class="tx">${esc(v.name)}</div></div>`;
+  }
+  if(selMag && vehicles[selMag]?.loc === OUT){
+    const v = vehicles[selMag];
+    const tx = v.mx < 22 ? "0%" : v.mx > 78 ? "-100%" : "-50%";
+    const ty = v.my < 16 ? "2.4cqw" : "calc(-100% - 2.4cqw)";
+    h += `<div class="magbar" style="left:${v.mx}%;top:${v.my}%;transform:translate(${tx},${ty})">
+      <button class="rot" data-a="rot" title="90°回転">↻</button>
+      <button data-a="home">定位置へ</button><button data-a="away">出庫先 ▸</button><button data-a="close">✕</button>
+      ${magAway ? `<b style="width:100%;text-align:center">出庫先：${esc(v.name)}</b>` + AWAY.map(c=>`<button class="aw" data-aw="${esc(AW(c))}">${esc(c)}</button>`).join("") : ""}</div>`;
+  }
+  $("#map").innerHTML = h;
+  renderSummary();
+}
+function renderSummary(){
+  const all = Object.values(vehicles);
+  const inSlot = all.filter(v => inGarage(v.loc)).length, out = all.filter(v => v.loc === OUT).length;
+  const aw = AWAY.map(c => [c, all.filter(v => v.loc === AW(c)).length]).filter(x => x[1]);
+  const unset = all.filter(v => !inGarage(v.loc) && v.loc !== OUT && !isAway(v.loc)).length;
+  const nb = Object.keys(blocks).filter(k => SLOT[k]).length;
+  $("#summary").innerHTML = `<span>枠内 ${inSlot}台</span><span style="color:#1d4ed8">枠外 ${out}台</span>` +
+    (aw.length ? `<span class="aw">出庫先 ${aw.reduce((a,x)=>a+x[1],0)}台（${aw.map(([c,n])=>esc(c)+n).join("・")}）</span>` : `<span class="aw">出庫先 0台</span>`) +
+    (unset ? `<span class="aw">未設定 ${unset}台</span>` : "") +
+    (nb ? `<span style="color:#b91c1c">使用禁止 ${nb}枠</span>` : "");
+}
+
+function carOptions(forSid){
+  const vids = sortedVids(), cur = carsIn(forSid);
+  let o = `<option value="" ${!cur.length && !blocks[forSid]?"selected":""}>— 空き —</option>`;
+  o += `<option value="${BLOCK}" ${blocks[forSid]?"selected":""}>⛔ 使用禁止</option>`;
+  for(const v of cur) o += `<option value="${v}" selected>${esc(vehicles[v].name)}（現在）</option>`;
+  const gone = vids.filter(v => !inGarage(vehicles[v].loc) && vehicles[v].loc !== OUT), out = vids.filter(v => vehicles[v].loc === OUT),
+        other = vids.filter(v => inGarage(vehicles[v].loc) && vehicles[v].loc !== forSid);
+  if(gone.length) o += `<optgroup label="出庫先にいる車">` + gone.map(v=>`<option value="${v}">${esc(vehicles[v].name)}（${esc(locLabel(vehicles[v].loc))}）</option>`).join("") + `</optgroup>`;
+  if(out.length) o += `<optgroup label="枠外の車">` + out.map(v=>`<option value="${v}">${esc(vehicles[v].name)}（枠外）</option>`).join("") + `</optgroup>`;
+  if(other.length) o += `<optgroup label="他の枠から移動">` + other.map(v=>`<option value="${v}">${esc(vehicles[v].name)}（${esc(slotLabel(vehicles[v].loc))}）</option>`).join("") + `</optgroup>`;
+  return o;
+}
+function renderList(){
+  let h = "";
+  for(const area of ["3F車庫","検車室前"]){
+    h += `<h2>${area}</h2><div class="list">`;
+    for(const s of SLOTS.filter(x=>x.area===area)){
+      const cars = carsIn(s.id), home = homeVidOf(s.id), moved = cars[0] && cars[0] !== home, blk = blocks[s.id];
+      h += `<div class="row ${blk?"blk":moved?"moved":""}"><span class="tag ${s.lt?"":"plain"}">${s.lt || "枠"}</span>
+        <div class="meta"><b>${esc(slotLabel(s.id))}</b><small>定位置：${home?esc(vehicles[home].name):"なし"}${blk?" ／ 使用禁止"+(blk.reason?"："+esc(blk.reason):""):""}${cars.length>1?" ／ ⚠2台":""}</small></div>
+        <select data-s="${s.id}">${carOptions(s.id)}</select></div>`;
+    }
+    h += `</div>`;
+  }
+  $("#slotList").innerHTML = h;
+}
+function locOptions(cur){
+  let o = (!cur ? `<option value="" selected disabled>未設定</option>` : "") +
+    `<optgroup label="出庫先">${awayOptions(cur)}</optgroup><option value="${OUT}" ${cur===OUT?"selected":""}>枠外（マグネット）</option>`;
+  for(const area of ["3F車庫","検車室前"]){
+    o += `<optgroup label="${area}">`;
+    for(const s of SLOTS.filter(x=>x.area===area)){
+      const occ = carsIn(s.id);
+      const occTxt = s.id!==cur && occ.length ? `（${esc(vehicles[occ[0]].name)}あり）` : "";
+      o += blocks[s.id] && s.id!==cur ? `<option value="${s.id}" disabled>${esc(slotLabel(s.id))}（使用禁止）</option>`
+                                     : `<option value="${s.id}" ${s.id===cur?"selected":""}>${esc(slotLabel(s.id))}${occTxt}</option>`;
+    }
+    o += `</optgroup>`;
+  }
+  return o;
+}
+function renderCars(){
+  const vids = sortedVids();
+  const sec = (title, list, empty) => `<h2>${title} ${list.length}台</h2><div class="list">` + (list.length ? list.map(carRow).join("") : `<p class="count">${empty||"なし"}</p>`) + `</div>`;
+  let h = sec("枠外（マグネット）", vids.filter(v=>vehicles[v].loc===OUT));
+  const awayAll = vids.filter(v=>isAway(vehicles[v].loc));
+  h += `<div class="grp"><h2>🚚 出庫先 ${awayAll.length}台</h2>`;
+  if(!awayAll.length) h += `<p class="count">出庫先にいる車はありません</p>`;
+  for(const c of AWAY){
+    const list = vids.filter(v=>vehicles[v].loc===AW(c));
+    if(list.length) h += `<h3>${esc(c)} ${list.length}台</h3><div class="list">${list.map(carRow).join("")}</div>`;
+  }
+  h += `</div>`;
+  const unset = vids.filter(v=>!inGarage(vehicles[v].loc) && vehicles[v].loc!==OUT && !isAway(vehicles[v].loc));
+  if(unset.length) h += sec("未設定", unset);
+  h += sec("車庫の枠にある車両", vids.filter(v=>inGarage(vehicles[v].loc)));
+  $("#carList").innerHTML = h;
+}
+function carRow(vid){
+  const v = vehicles[vid], moved = inGarage(v.loc) && v.loc !== v.home;
+  return `<div class="row ${moved?"moved":""} ${v.loc===OUT?"isout":""} ${!inGarage(v.loc)&&v.loc!==OUT?"gone":""}">
+    <div class="meta"><b>${esc(v.name)}</b><small>定位置：${v.home?esc(slotLabel(v.home)):"なし"} ／ 現在：${esc(locLabel(v.loc))}</small></div>
+    <select data-car="${vid}">${locOptions(v.loc||"")}</select></div>`;
+}
+function renderLog(){
+  $("#log").innerHTML = logs.length ? logs.slice(0,100).map(l=>{
+    const d = new Date(l.t);
+    const ts = `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;
+    return `<div><time>${ts}</time><b>${esc(l.by)}</b>：${esc(l.text)}</div>`;
+  }).join("") : `<div class="count">まだ履歴はありません</div>`;
+}
+let draft = null;
+function renderSettings(){
+  if(!draft) draft = JSON.parse(JSON.stringify(vehicles));
+  const ids = Object.keys(draft).sort((a,b)=>(draft[a].order??0)-(draft[b].order??0));
+  $("#vEdit").innerHTML = ids.map(id=>{
+    const opts = `<option value="">定位置なし</option>` + SLOTS.map(s=>`<option value="${s.id}" ${draft[id].home===s.id?"selected":""}>${s.lt?s.lt+"枠":esc(s.def||s.id)+"枠"}</option>`).join("");
+    return `<div class="vedit"><input data-n="${id}" value="${esc(draft[id].name)}"><select data-h="${id}">${opts}</select><button data-del="${id}" title="削除">×</button></div>`;
+  }).join("");
+  $("#myName").value = myName;
+}
+function fmtTime(t){ if(!t) return ""; const d = new Date(t); return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`; }
+let blockedDirty = false;
+function renderBlocked(){
+  const panel = $("#blockPanel");
+  if(panel.contains(document.activeElement) && document.activeElement.tagName === "INPUT"){ blockedDirty = true; return; }
+  blockedDirty = false;
+  const list = SLOTS.filter(s => blocks[s.id]);
+  let h = `<h3>⛔ 使用禁止の枠</h3>`;
+  if(!list.length) h += `<p class="none">使用禁止の枠はありません。枠をタップして ▼ から「使用禁止」を選ぶと、ここに表示されます。</p>`;
+  for(const s of list){
+    const b = blocks[s.id], home = homeVidOf(s.id);
+    h += `<div class="bprow"><span class="bt">${esc(slotLabel(s.id))}</span>
+      <input data-b="${s.id}" value="${esc(b.reason||"")}" placeholder="禁止理由を入力（例：床の補修中、12/20まで）" enterkeyhint="done">
+      <button class="btn unb" data-ub="${s.id}">解除</button>
+      ${home ? (vehicles[home].loc === OUT
+        ? `<span class="mgok">🧲 ${esc(vehicles[home].name)} はマグネット（枠外）になっています</span>`
+        : `<button class="btn blue mgb" data-mg="${home}" data-near="${s.id}">🧲 ${esc(vehicles[home].name)} をマグネットにする（${esc(locLabel(vehicles[home].loc))}から）</button>`) : ""}
+      <small>定位置：${home?esc(vehicles[home].name):"なし"} ／ ${esc(b.by||"")} ${fmtTime(b.t)} に設定${b.rt?` ／ 理由更新 ${esc(b.rby||"")} ${fmtTime(b.rt)}`:""}</small></div>`;
+  }
+  panel.innerHTML = h;
+}
+$("#blockPanel").addEventListener("change", e=>{
+  const sid = e.target.dataset.b; if(!sid || !blocks[sid]) return;
+  const reason = e.target.value.trim();
+  if(reason === (blocks[sid].reason||"")) return;
+  writeBlock(sid, {...blocks[sid], reason, rt:Date.now(), rby:myName||"名無し"}, `${slotLabel(sid)} の禁止理由：${reason || "（空欄）"}`);
+  toast("禁止理由を保存しました");
+});
+$("#blockPanel").addEventListener("keydown", e=>{ if(e.key === "Enter" && e.target.dataset.b) e.target.blur(); });
+$("#blockPanel").addEventListener("focusout", ()=>{ setTimeout(()=>{ if(blockedDirty) renderBlocked(); }, 50); });
+$("#blockPanel").addEventListener("click", e=>{
+  const mg = e.target.closest("[data-mg]");
+  if(mg){ putOutside(mg.dataset.mg, mg.dataset.near); return; }
+  const sid = e.target.dataset.ub; if(!sid) return;
+  if(confirm(`${slotLabel(sid)} の使用禁止を解除しますか？`)) unblockSlot(sid);
+});
+function renderAll(){
+  renderMap(); renderList(); renderCars(); renderLog(); renderBlocked();
+  if(!$("#v-set").classList.contains("on")) draft = null;
+}
+
+/* ---------- 枠のダイアログ ---------- */
+let curSid = null;
+$("#map").addEventListener("click", e=>{
+  if(e.target.closest(".mag") || e.target.closest(".magbar")) return;
+  if(selMag){ selMag = null; renderMap(); }
+  const el = e.target.closest(".slot"); if(el) openDlg(el.dataset.s);
+});
+function openDlg(sid){
+  curSid = sid;
+  const s = SLOT[sid], home = homeVidOf(sid), cars = carsIn(sid);
+  $("#dTitle").innerHTML = s.lt ? `<span class="lt">${s.lt}</span>枠` : esc(slotLabel(sid));
+  const b = blocks[sid];
+  $("#dSub").textContent = `${s.area} ／ 定位置：${home?vehicles[home].name:"なし"} ／ ` +
+    (b ? `使用禁止中${b.reason?"（"+b.reason+"）":""}` : `今いる車：${cars.length?cars.map(v=>vehicles[v].name).join("、"):"なし（空き）"}`);
+  $("#dSel").innerHTML = carOptions(sid);
+  $("#dAway").innerHTML = awayOptions(AW(DEFAULT_AWAY));
+  $("#dHome").disabled = !home;
+  $("#dOut").textContent = (b || !cars.length) && home && vehicles[home].loc !== OUT
+    ? `${vehicles[home].name} をマグネットに` : "枠外に置く（マグネット）";
+  $("#dlg").returnValue = "";
+  $("#dlg").showModal();
+}
+$("#dlg").addEventListener("close", ()=>{
+  const r = $("#dlg").returnValue, sid = curSid; curSid = null;
+  if(!sid) return;
+  let sel = $("#dSel").value || null;
+  const away = $("#dAway").value || AW(DEFAULT_AWAY);
+  if(r==="ok"){ if(sel === BLOCK) blockSlot(sid); else placeInSlot(sid, sel, away); return; }
+  if(sel === BLOCK) sel = null;
+  if(r==="clear") placeInSlot(sid, null, away);
+  if(r==="home"){ const h = homeVidOf(sid); if(h) placeInSlot(sid, h, away); }
+  if(r==="out"){
+    const vid = sel || carsIn(sid)[0] || homeVidOf(sid);
+    if(!vid) toast("枠外に置く車を ▼ から選んでください（この枠には定位置の車がありません）");
+    else putOutside(vid, sid);
+  }
+});
+
+/* ---------- マグネット：ドラッグで移動、タップで操作バー ---------- */
+let drag = null;
+$("#map").addEventListener("pointerdown", e=>{
+  const el = e.target.closest(".mag"); if(!el) return;
+  e.preventDefault();
+  const rect = $("#map").getBoundingClientRect(), v = vehicles[el.dataset.m];
+  drag = {el, vid:el.dataset.m, id:e.pointerId, sx:e.clientX, sy:e.clientY, mx:+v.mx, my:+v.my, rect, moved:false};
+  el.setPointerCapture(e.pointerId);
+});
+$("#map").addEventListener("pointermove", e=>{
+  if(!drag || e.pointerId !== drag.id) return;
+  const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+  if(!drag.moved && Math.hypot(dx,dy) < 6) return;
+  if(!drag.moved){ drag.moved = true; dragging = true; drag.el.classList.add("drag"); $("#map").querySelector(".magbar")?.remove(); }
+  drag.nx = Math.min(99, Math.max(1, drag.mx + dx / drag.rect.width * 100));
+  drag.ny = Math.min(99, Math.max(1, drag.my + dy / drag.rect.height * 100));
+  drag.el.style.left = drag.nx + "%"; drag.el.style.top = drag.ny + "%";
+});
+function endDrag(e){
+  if(!drag || e.pointerId !== drag.id) return;
+  const d = drag; drag = null; dragging = false;
+  if(d.moved){
+    selMag = d.vid;
+    writeCars({[d.vid]:{mx:+d.nx.toFixed(2), my:+d.ny.toFixed(2)}}, `${vehicles[d.vid].name} の枠外の位置を変更`);
+    if(db){ vehicles[d.vid].mx = +d.nx.toFixed(2); vehicles[d.vid].my = +d.ny.toFixed(2); }
+  }else{
+    selMag = (selMag === d.vid) ? null : d.vid; magAway = false;
+  }
+  pendingRender = false; renderMap();
+}
+$("#map").addEventListener("pointerup", endDrag);
+$("#map").addEventListener("pointercancel", endDrag);
+$("#map").addEventListener("click", e=>{
+  const b = e.target.closest(".magbar button"); if(!b || !selMag) return;
+  const vid = selMag, a = b.dataset.a;
+  if(a!=="away" && !b.dataset.aw) magAway = false;
+  if(a==="rot"){
+    const r = ((vehicles[vid].rot||0) + 90) % 360;
+    writeCars({[vid]:{rot:r}}, null);
+    if(db){ vehicles[vid].rot = r; renderMap(); }
+  }
+  if(a==="home"){ selMag = null; backHome(vid); }
+  if(a==="away"){ magAway = !magAway; renderMap(); }
+  if(b.dataset.aw){ selMag = null; magAway = false; setAway(vid, b.dataset.aw); }
+  if(a==="close"){ selMag = null; renderMap(); }
+});
+
+/* ---------- 一覧・車両タブ ---------- */
+$("#slotList").addEventListener("change", e=>{
+  const sel = e.target.closest("select[data-s]"); if(!sel) return;
+  if(sel.value === BLOCK) blockSlot(sel.dataset.s); else placeInSlot(sel.dataset.s, sel.value || null);
+});
+$("#carList").addEventListener("change", e=>{
+  const sel = e.target.closest("select[data-car]"); if(!sel) return;
+  const vid = sel.dataset.car, to = sel.value;
+  if(!to) return;
+  if(isAway(to)) setAway(vid, to);
+  else if(to === OUT) putOutside(vid);
+  else placeInSlot(to, vid);
+});
+function showMap(){ document.querySelector('.tabs button[data-v="map"]').click(); }
+document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("on",x===b));
+  document.querySelectorAll(".view").forEach(v=>v.classList.toggle("on", v.id==="v-"+b.dataset.v));
+  if(b.dataset.v==="set"){ draft=null; renderSettings(); }
+  window.scrollTo(0,0);
+});
+
+/* ---------- ズーム（端末ごとに記憶） ---------- */
+const isPhone = matchMedia("(max-width:700px)").matches;
+let zoom = +(localStorage.getItem("garage_zoom") || (isPhone ? 2.2 : 1));
+function applyZoom(){ $("#map").style.setProperty("--mapw", (zoom*100)+"%"); try{ localStorage.setItem("garage_zoom", zoom); }catch(e){} }
+$("#zoomIn").onclick  = ()=>{ zoom=Math.min(4, +(zoom+0.4).toFixed(1)); applyZoom(); };
+$("#zoomOut").onclick = ()=>{ zoom=Math.max(1, +(zoom-0.4).toFixed(1)); applyZoom(); };
+$("#zoomFit").onclick = ()=>{ zoom=1; applyZoom(); };
+applyZoom();
+
+/* ---------- 設定 ---------- */
+$("#myName").addEventListener("change", e=>{ myName = e.target.value.trim(); localStorage.setItem("garage_name", myName); toast("表示名を保存しました"); });
+$("#vEdit").addEventListener("input", e=>{ if(e.target.dataset.n) draft[e.target.dataset.n].name = e.target.value; });
+$("#vEdit").addEventListener("change", e=>{
+  if(e.target.dataset.h!==undefined){
+    const id = e.target.dataset.h, sid = e.target.value || null;
+    if(sid) for(const k in draft) if(k!==id && draft[k].home===sid) draft[k].home = null;
+    draft[id].home = sid; renderSettings();
+  }
+});
+$("#vEdit").addEventListener("click", e=>{
+  const id = e.target.dataset.del; if(!id) return;
+  if(confirm(`「${draft[id].name}」を削除しますか？`)){ delete draft[id]; renderSettings(); }
+});
+$("#addCar").onclick = ()=>{
+  const id = "v" + Date.now().toString(36);
+  const max = Math.max(0,...Object.values(draft).map(v=>v.order??0));
+  draft[id] = {name:"新しい車両", home:null, order:max+1, loc:AW(DEFAULT_AWAY), mx:0, my:0, rot:0};
+  renderSettings(); $(`#vEdit input[data-n="${id}"]`)?.select();
+};
+$("#saveCars").onclick = async ()=>{
+  // 名前・定位置・並び順だけを保存（今いる場所は上書きしない）
+  const u = {};
+  for(const id in draft){
+    const name = (draft[id].name||"").trim() || "名称未設定";
+    if(vehicles[id]){ u[`vehicles/${id}/name`] = name; u[`vehicles/${id}/home`] = draft[id].home || null; u[`vehicles/${id}/order`] = draft[id].order ?? 0; }
+    else u[`vehicles/${id}`] = {...draft[id], name, home: draft[id].home || null};
+  }
+  for(const id in vehicles) if(!draft[id]) u[`vehicles/${id}`] = null;
+  if(db){
+    await db.ref(DB_ROOT).update(u);
+    db.ref(DB_ROOT+"/log").push({t:Date.now(), by:myName||"名無し", text:"車両の登録内容を更新"});
+  }else{
+    for(const [k,v] of Object.entries(u)){
+      const [, id, field] = k.split("/");
+      if(v === null && !field) delete vehicles[id];
+      else if(field) vehicles[id][field] = v; else vehicles[id] = v;
+    }
+    logs.unshift({t:Date.now(), by:myName||"名無し", text:"車両の登録内容を更新"}); saveLocal(); renderAll();
+  }
+  draft = null; renderSettings(); toast("車両の登録を保存しました");
+};
+$("#resetAll").onclick = ()=>{
+  if(!confirm(`全車両を定位置に戻します。よろしいですか？\n（枠外や出庫先にいる車も定位置に置かれます。定位置のない車と、定位置が使用禁止の車は今の出庫先のまま、または出庫先「${DEFAULT_AWAY}」になります。使用禁止はそのまま残ります）`)) return;
+  const patch = {};
+  for(const vid in vehicles){ const h = vehicles[vid].home; patch[vid] = {loc: h && SLOT[h] && !blocks[h] ? h : (isAway(vehicles[vid].loc) ? vehicles[vid].loc : AW(DEFAULT_AWAY))}; }
+  writeCars(patch, "全車両を定位置に戻しました"); selMag = null; toast("全車両を定位置に戻しました");
+};
+
+function toast(t){ const el=$("#toast"); el.textContent=t; el.classList.add("on"); clearTimeout(toast.t); toast.t=setTimeout(()=>el.classList.remove("on"),2800); }
+function flash(sid){ setTimeout(()=>{ const el=document.querySelector(`.slot[data-s="${sid}"]`); if(el){el.classList.add("flash"); setTimeout(()=>el.classList.remove("flash"),1300);} },60); }
+function setSync(cls, txt){ const el=$("#sync"); el.className="sync "+cls; el.textContent=txt; }
+
+/* ---------- 起動 ---------- */
+async function start(){
+  try{
+    if(window.microsoftTeams && window.parent !== window){
+      await microsoftTeams.app.initialize();
+      const ctx = await microsoftTeams.app.getContext();
+      if(!myName && ctx?.user){ myName = ctx.user.displayName || (ctx.user.userPrincipalName||"").split("@")[0]; localStorage.setItem("garage_name", myName); }
+    }
+  }catch(e){}
+
+  const configured = FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.databaseURL;
+  if(configured && window.firebase){
+    try{
+      firebase.initializeApp(FIREBASE_CONFIG);
+      try{ await firebase.auth().signInAnonymously(); }catch(e){ console.warn("匿名ログイン失敗", e); }
+      db = firebase.database();
+      const root = db.ref(DB_ROOT);
+      const snap = await root.get(), val = snap.val() || {};
+      if(!val.vehicles) await root.child("vehicles").set(seed());
+      else if(!Object.values(val.vehicles).some(v => "loc" in v)){
+        await root.child("vehicles").set(migrate(val.vehicles, val.assign));
+        await root.child("assign").remove();
+      }
+      { const cur = (await root.child("vehicles").get()).val() || {}, u = {};
+        for(const k in cur){ const f = fixLoc(cur[k].loc); if(f !== cur[k].loc) u[`${k}/loc`] = f; }
+        if(Object.keys(u).length) await root.child("vehicles").update(u); }
+      root.child("vehicles").on("value", s=>{ vehicles = s.val() || {}; renderAll(); });
+      root.child("blocks").on("value", s=>{ blocks = s.val() || {}; renderAll(); });
+      root.child("log").limitToLast(100).on("value", s=>{ logs = []; s.forEach(c=>{ logs.unshift(c.val()); }); renderLog(); });
+      db.ref(".info/connected").on("value", s=> s.val() ? setSync("on","● 共有中") : setSync("","オフライン"));
+      $("#connInfo").textContent = `Firebase：${FIREBASE_CONFIG.projectId} ／ 保存先：${DB_ROOT}`;
+      return;
+    }catch(e){ console.error(e); toast("共有サーバーに接続できません。ローカルモードで動作します"); db = null; }
+  }
+  let saved = null;
+  try{ saved = JSON.parse(localStorage.getItem(LOCAL_KEY) || "null"); }catch(e){}
+  if(!saved){
+    try{ const old = JSON.parse(localStorage.getItem("garage_local_" + DB_ROOT) || "null");
+         if(old && old.vehicles) saved = {vehicles: migrate(old.vehicles, old.assign), logs: old.logs || []}; }catch(e){}
+  }
+  if(saved && saved.vehicles){ vehicles = fixNullLoc(saved.vehicles); logs = saved.logs || []; blocks = saved.blocks || {}; }
+  else vehicles = seed();
+  saveLocal();
+  setSync("local","ローカル（未共有）");
+  $("#connInfo").textContent = "Firebaseが未設定のため、この端末内だけに保存しています。共有するには index.html の FIREBASE_CONFIG を設定してください。";
+  renderAll();
+}
+start();
+</script>
+</body>
+</html>
