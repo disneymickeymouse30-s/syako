@@ -803,7 +803,9 @@ function renderList(){
   let h = "";
   const look = {"3F車庫":{title:titles.left, gc:"#f6e70f", gl:"#fffde6", gt:"#1f2a37"}, "検車室前":{title:titles.right, gc:"#1d4ed8", gl:"#eef4ff", gt:"#fff"}};
   for(const area of ["3F車庫","検車室前"]){
-    const L = look[area], list = SLOTS.filter(x=>x.area===area);
+    // アルファベットの名前（A〜Z）が付いた枠は名前順に先頭へ、名前のない枠はそのあとに地図の順で
+    const L = look[area], list = SLOTS.filter(x=>x.area===area)
+      .map((x,i)=>({x,i})).sort((a,b)=> (!a.x.lt - !b.x.lt) || (a.x.lt && b.x.lt ? a.x.lt.localeCompare(b.x.lt) : a.i - b.i)).map(o=>o.x);
     let body = `<div class="list">`;
     for(const s of list){
       const cars = carsIn(s.id), home = homeVidOf(s.id), moved = cars[0] && cars[0] !== home, blk = blocks[s.id];
