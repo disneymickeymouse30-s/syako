@@ -471,7 +471,7 @@ dialog::backdrop{background:rgba(15,23,42,.45)}
           <div class="tgh">🗺 3F車庫・検車室前の図</div>
           <div class="tgb">
             <label for="titleL">左の見出し</label>
-            <input id="titleL" class="name" placeholder="3F車庫　2024年7月〜">
+            <input id="titleL" class="name" placeholder="3F車庫">
             <label for="titleR">右の見出し</label>
             <input id="titleR" class="name" placeholder="検車室前">
           </div>
@@ -844,8 +844,14 @@ const inGarage = loc => !!SLOT[loc];
    vehicles[vid] = {name, home, order, loc, mx, my, rot}
    loc: 枠ID ／ "out"（枠外・マグネット）／ "away:稼働中" など（出庫先）／ null（未設定）
    mx,my: マグネット中心（地図の幅・高さに対する％）、rot: 0/90/180/270（0＝前が右） */
-const TITLE_DEFAULT = {left:"3F車庫　2024年7月〜", right:"検車室前", sw:"西南", nw:"西北", t4:"4通", kita:"北口", shv:"足立SHV", ms:"1", ms_main:"1", ms_west:"1.2", ms_north:"1.9", ms_shv:"1.7", sn:""};   // sn = 枠の名前の変更（{枠id:名前} をJSONで）   // ms_図 = その図のマグネットの大きさ（1 = 標準。空なら ms を使う）
+const TITLE_DEFAULT = {left:"3F車庫", right:"検車室前", sw:"西南", nw:"西北", t4:"4通", kita:"北口", shv:"足立SHV", ms:"1", ms_main:"1", ms_west:"1.2", ms_north:"1.9", ms_shv:"1.7", sn:""};   // sn = 枠の名前の変更（{枠id:名前} をJSONで）   // ms_図 = その図のマグネットの大きさ（1 = 標準。空なら ms を使う）
 let titles = {...TITLE_DEFAULT};
+// 前の初期の見出し「3F車庫　2024年7月〜」のままなら、新しい初期の見出し「3F車庫」として扱う（自分で変えた見出しはそのまま）
+function fixTitles(t){
+  t = {...TITLE_DEFAULT, ...(t||{})};
+  if(t.left === "3F車庫　2024年7月〜") t.left = TITLE_DEFAULT.left;
+  return t;
+}
 let vehicles = {}, logs = [], blocks = {}, notes = {};   // notes[id] = {text, x, y, w, h, fs}（x,y＝中心、w,h＝地図に対する％）   // blocks[枠ID] = {reason, t, by}
 const BLOCK = "__block";
 let online = false;   // Azure の API につながっているか
@@ -946,7 +952,7 @@ const AWAY_DIALOG = ["稼働中", ...AWAY.filter(c => c !== "稼働中")];
 const LOCAL_KEY = "garage_local2_" + DB_ROOT;
 function saveLocal(){ try{ localStorage.setItem(LOCAL_KEY, JSON.stringify({vehicles, blocks, notes, titles, logs:logs.slice(0,200)})); }catch(e){} }
 function applyOpLocal(o){
-  if(o.coll === "titles"){ if(o.op === "set") titles = {...TITLE_DEFAULT, ...(o.value||{})}; return; }
+  if(o.coll === "titles"){ if(o.op === "set") titles = fixTitles(o.value); return; }
   const coll = {vehicles, blocks, notes}[o.coll]; if(!coll) return;
   if(o.op === "delete") delete coll[o.id];
   else if(o.op === "set") coll[o.id] = o.value;
@@ -2025,7 +2031,7 @@ function busy(){
 }
 function applyState(st){
   vehicles = fixNullLoc(st.vehicles || {}); blocks = st.blocks || {}; notes = st.notes || {};
-  titles = {...TITLE_DEFAULT, ...(st.titles || {})}; logs = st.logs || [];
+  titles = fixTitles(st.titles); logs = st.logs || [];
   if(selNote && !notes[selNote]) selNote = null;
   if(selMag && vehicles[selMag]?.loc !== OUT) selMag = null;
   renderAll();
@@ -2090,7 +2096,7 @@ async function start(){
   }
   let saved = null;
   try{ saved = JSON.parse(localStorage.getItem(LOCAL_KEY) || "null"); }catch(e){}
-  if(saved && saved.vehicles){ vehicles = fixNullLoc(saved.vehicles); logs = saved.logs || []; blocks = saved.blocks || {}; notes = saved.notes || {}; titles = {...TITLE_DEFAULT, ...(saved.titles||{})}; }
+  if(saved && saved.vehicles){ vehicles = fixNullLoc(saved.vehicles); logs = saved.logs || []; blocks = saved.blocks || {}; notes = saved.notes || {}; titles = fixTitles(saved.titles); }
   const fresh = !(saved && saved.vehicles);
   if(fresh) vehicles = seed();
   const addCars = fresh ? Object.fromEntries(Object.entries(vehicles).filter(([,v]) => SLOT[v.loc]?.map !== "main")) : missingWestCars(vehicles);
