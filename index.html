@@ -355,6 +355,8 @@ dialog::backdrop{background:rgba(15,23,42,.45)}
 .map .tree{position:absolute;display:flex;align-items:center;justify-content:center;font-size:5.5cqw;line-height:1;pointer-events:none}
 .map .note.sign{display:flex;align-items:center;justify-content:center;font-size:2.4cqw;color:#111;border:2px solid #333;font-weight:700}
 .slot .nm{font-size:calc(1.55cqw * var(--nmfs,1))}
+#map.tx2 .slot .nm .hn{font-size:calc(.95cqw * var(--tx,1))}
+#map.tx2 .slot .home{font-size:calc(.85cqw * var(--tx,1))}
 .ps-page2{break-before:page;page-break-before:always}
 .ps-wide{width:235mm}
 /* 設定：地図の見出しを図ごとに分けた小さな箱 */
@@ -1092,6 +1094,9 @@ function setMap(k){
   curMap = k; localStorage.setItem("garage_map", k);
   selMag = null; selNote = null; renderMap();
 }
+const PHONE = matchMedia("(max-width:700px)");
+const PHONE_TX = {shv:2, north:1.5};   // スマホのときの枠の文字の倍率（図ごと）
+PHONE.addEventListener?.("change", ()=>renderMap());
 function renderMap(){
   if(dragging){ pendingRender = true; return; }
   if(blockedMap !== null && blockedMap !== curMap) setTimeout(renderBlocked, 0);   // 図を切り替えたら使用禁止の欄も切り替える
@@ -1100,6 +1105,10 @@ function renderMap(){
   $("#map").style.setProperty("--ms", magScale());
   renderMapSwitch();
   let h = M.decor(W, H);
+  // スマホで見るときは、図によって枠の文字を大きくする（足立SHV：2倍、4通・北口：1.5倍）
+  const TX = PHONE.matches ? (PHONE_TX[curMap] || 1) : 1;
+  $("#map").classList.toggle("tx2", TX > 1);
+  $("#map").style.setProperty("--tx", TX);
   for(const s of SLOTS.filter(x => x.map === curMap)){
     const cars = carsIn(s.id), vid = cars[0], home = homeVidOf(s.id), blk = !!blocks[s.id];
     const okHome = vid && (vid === home || (s.zone && vehicles[vid].home === ZH(s.zone)));
@@ -1116,12 +1125,12 @@ function renderMap(){
     const nm = blk ? `使用禁止${hn}` : !vid ? `空車${hn}` : esc(vehicles[vid].name) + (cars.length>1 ? `＋${cars.length-1}` : "");
     const homeTxt = vid && vid!==home && home ? `<span class="home" style="left:.4cqw;top:.3cqw">定:${esc(vehicles[home].name)}</span>` : "";
     // 西南・西北の細い枠：長い名前は1列に収まるように文字を小さくする
-    let fit = s.fs ? `;--nmfs:${s.fs}` : "";
+    let fit = s.fs || TX > 1 ? `;--nmfs:${(s.fs||1) * TX}` : "";
     if(s.map !== "main" && vid && !blk){
       const nmTxt = vehicles[vid].name, len = [...nmTxt].length;
       const room = (s.v ? s.h : s.w) / W * 100 * 0.86;            // 文字を並べられる長さ（cqw）
       const per = s.v ? 1 : [...nmTxt].reduce((a,ch)=>a + (/[\u0000-\u00ff]/.test(ch) ? .6 : 1), 0) / len;
-      const f = Math.min(1.55 * (s.fs||1), room / (len * per));
+      const f = Math.min(1.55 * (s.fs||1) * TX, room / (len * per));
       fit = `;--nmfs:${(f/1.55).toFixed(3)}`;
     }
     h += `<div class="${cls}" data-s="${s.id}" style="left:${pct(s.x,W)};top:${pct(s.y,H)};width:${pct(s.w,W)};height:${pct(s.h,H)}${fit}">${lt}${homeTxt}<span class="nm">${nm}</span></div>`;
