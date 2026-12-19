@@ -329,6 +329,11 @@ dialog::backdrop{background:rgba(15,23,42,.45)}
 .tgroup .tgb{padding:10px 12px 12px;display:grid;gap:4px}
 .tgroup label{font-size:13px;font-weight:700;color:#475569;margin-top:4px}
 .tgroup label:first-child{margin-top:0}
+.snrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:center}
+.snrow .cur{font-size:14px;font-weight:700;color:#334155;line-height:1.3;overflow-wrap:anywhere}
+.snrow .cur small{display:block;font-size:11px;font-weight:600;color:#64748b}
+.snrow input{font-size:16px;padding:8px;border-radius:8px;border:1px solid #cbd5e1;width:100%;box-sizing:border-box;min-height:44px}
+.snrow input.chg{border-color:#7c3aed;background:#faf5ff}
 /* 設定：マグネットの大きさ */
 .msrow{display:grid;grid-template-columns:56px 1fr 56px;gap:10px;align-items:center}
 .msbtn{min-height:52px;font-size:28px;font-weight:800;padding:0;background:#fff}
@@ -457,6 +462,14 @@ dialog::backdrop{background:rgba(15,23,42,.45)}
           </div>
         </div>
         <div class="bar"><button class="btn" id="titleReset">元に戻す</button><span class="grow"></span><button class="btn primary" id="titleSave">保存</button></div>
+      </div>
+    </div>
+    <div class="gcard scard" style="--gc:#7c3aed;--gl:#f5f3ff">
+      <div class="gh">🅿 枠の名前<span class="n">アルファベット以外の枠</span></div>
+      <div class="gb">
+        <p class="count" style="margin:0 2px 10px">左が今の名前です。右に新しい名前を入れて「保存」を押してください。空欄の枠は今の名前のままです（「枠」は自動で付きます）。</p>
+        <div id="snEdit"></div>
+        <div class="bar"><button class="btn" id="snReset">元に戻す</button><span class="grow"></span><button class="btn primary" id="snSave">保存</button></div>
       </div>
     </div>
     <div class="gcard scard" style="--gc:#1d4ed8;--gl:#eef4ff">
@@ -791,7 +804,7 @@ const inGarage = loc => !!SLOT[loc];
    vehicles[vid] = {name, home, order, loc, mx, my, rot}
    loc: 枠ID ／ "out"（枠外・マグネット）／ "away:稼働中" など（出庫先）／ null（未設定）
    mx,my: マグネット中心（地図の幅・高さに対する％）、rot: 0/90/180/270（0＝前が右） */
-const TITLE_DEFAULT = {left:"3F車庫　2024年7月〜", right:"検車室前", sw:"西南", nw:"西北", t4:"4通", kita:"北口", shv:"足立SHV", ms:"1", ms_main:"1", ms_west:"1.2", ms_north:"1.9", ms_shv:"1.7"};   // ms_図 = その図のマグネットの大きさ（1 = 標準。空なら ms を使う）
+const TITLE_DEFAULT = {left:"3F車庫　2024年7月〜", right:"検車室前", sw:"西南", nw:"西北", t4:"4通", kita:"北口", shv:"足立SHV", ms:"1", ms_main:"1", ms_west:"1.2", ms_north:"1.9", ms_shv:"1.7", sn:""};   // sn = 枠の名前の変更（{枠id:名前} をJSONで）   // ms_図 = その図のマグネットの大きさ（1 = 標準。空なら ms を使う）
 let titles = {...TITLE_DEFAULT};
 let vehicles = {}, logs = [], blocks = {}, notes = {};   // notes[id] = {text, x, y, w, h, fs}（x,y＝中心、w,h＝地図に対する％）   // blocks[枠ID] = {reason, t, by}
 const BLOCK = "__block";
@@ -859,8 +872,23 @@ const carsIn = sid => sortedVids().filter(v => vehicles[v].loc === sid);
 const homeVidOf = sid => Object.keys(vehicles).find(k => vehicles[k].home === sid);
 // エリアの表示名（設定タブで見出しを変えたら、枠の名前の頭にも反映）
 const areaTitle = a => ({"西南":titles.sw, "西北":titles.nw, "4通":titles.t4, "北口":titles.kita, "足立SHV":titles.shv})[a] || a;
+// 設定タブで変えた枠の名前（アルファベットの枠・共通ゾーン以外）
+let snCache = {src:null, map:{}};
+function slotNames(){
+  if(snCache.src !== titles.sn){ let m = {}; try{ m = JSON.parse(titles.sn || "{}") || {}; }catch(e){} snCache = {src:titles.sn, map:m}; }
+  return snCache.map;
+}
+const canRename = s => s && !s.lt && !s.zone;
+// 名前を変えていないときの枠の名前（「枠」は付けない）
+function slotDefName(s){
+  if(s.nm) return (s.nmArea ? areaTitle(s.area) : "") + s.nm;
+  const h = homeVidOf(s.id);
+  return h ? vehicles[h].name : s.def || s.id;
+}
 function slotLabel(sid){
   const s = SLOT[sid]; if(!s) return "?";
+  const cn = canRename(s) && slotNames()[sid];
+  if(cn) return cn + "枠";
   if(s.nm) return (s.nmArea ? areaTitle(s.area) : "") + s.nm + "枠";
   if(s.lt) return (s.map !== "main" ? areaTitle(s.area) : "") + s.lt + "枠";
   const h = homeVidOf(sid);
@@ -1190,8 +1218,25 @@ function renderLog(){
   }).join("") : `<div class="count">まだ履歴はありません</div>`;
 }
 let draft = null;
+const SN_LOOK = {main:["#1d4ed8","#eef4ff"], west:["#15803d","#f0fdf4"], north:["#c2410c","#fff7ed"], shv:["#0f766e","#f0fdfa"]};
+function renderSlotNames(){
+  const el = $("#snEdit"); if(!el || el.contains(document.activeElement)) return;
+  const sn = slotNames();
+  el.innerHTML = Object.entries(MAPS).map(([k,m]) => {
+    const list = SLOTS.filter(s => s.map === k && canRename(s));
+    if(!list.length) return "";
+    const rows = list.map(s => {
+      const home = homeVidOf(s.id);
+      const sub = [areaTitle(s.area), home && (s.nm || sn[s.id]) ? "定位置：" + vehicles[home].name : ""].filter(Boolean).join(" ／ ");
+      return `<div class="snrow"><div class="cur">${esc(slotLabel(s.id))}<small>${esc(sub)}</small></div>
+        <input data-sn="${s.id}" value="${esc(sn[s.id] || "")}" placeholder="${esc(slotDefName(s))}"></div>`;
+    }).join("");
+    return `<div class="tgroup" style="--tg:${SN_LOOK[k][0]};--tgl:${SN_LOOK[k][1]}"><div class="tgh">🗺 ${esc(m.name)}の図</div><div class="tgb" style="gap:8px">${rows}</div></div>`;
+  }).join("");
+}
 function renderSettings(){
   renderMagSize();
+  renderSlotNames();
   if(!draft) draft = JSON.parse(JSON.stringify(vehicles));
   $("#regCount").textContent = `${Object.keys(draft).length}台`;
   // 追加したばかりの車（名前を書き換える前）は一番下に置く
@@ -1199,7 +1244,7 @@ function renderSettings(){
   $("#vEdit").innerHTML = ids.map(id=>{
     const hv = draft[id].home;
     const opts = `<option value="">定位置なし</option>` + AREAS.map(area =>
-        `<optgroup label="${esc(areaTitle(area))}">` + SLOTS.filter(s=>s.area===area && !s.zone).map(s=>`<option value="${s.id}" ${hv===s.id?"selected":""}>${esc(s.lt ? `(${areaTitle(s.area)})${s.lt}枠` : (s.def||s.id)+"枠")}</option>`).join("") + `</optgroup>`).join("")
+        `<optgroup label="${esc(areaTitle(area))}">` + SLOTS.filter(s=>s.area===area && !s.zone).map(s=>`<option value="${s.id}" ${hv===s.id?"selected":""}>${esc(s.lt ? `(${areaTitle(s.area)})${s.lt}枠` : slotLabel(s.id))}</option>`).join("") + `</optgroup>`).join("")
       + `<optgroup label="共通ゾーン（何台でも）"><option value="${ZH("ミニバス")}" ${hv===ZH("ミニバス")?"selected":""}>ミニバス共通ゾーン（西南）</option></optgroup>`
       + `<optgroup label="出庫先">` + HOME_AWAY.map(c=>`<option value="${AW(c)}" ${draft[id].home===AW(c)?"selected":""}>${esc(c)}</option>`).join("") + `</optgroup>`;
     return `<div class="vedit"><input data-n="${id}" value="${esc(draft[id].name)}"><select data-h="${id}">${opts}</select><button data-del="${id}" title="削除">×</button></div>`;
@@ -1570,11 +1615,30 @@ async function saveTitles(t, logText){
 $("#titleSave").onclick = ()=>{
   const t = {left:$("#titleL").value.trim(), right:$("#titleR").value.trim(), sw:$("#titleSW").value.trim(), nw:$("#titleNW").value.trim(),
              t4:$("#titleT4").value.trim(), kita:$("#titleKita").value.trim(), shv:$("#titleShv").value.trim(),
-             ...Object.fromEntries(Object.keys(TITLE_DEFAULT).filter(k => k.startsWith("ms")).map(k => [k, titles[k]]))};
+             ...Object.fromEntries(Object.keys(TITLE_DEFAULT).filter(k => k.startsWith("ms") || k === "sn").map(k => [k, titles[k]]))};
   const keys = Object.keys(TITLE_DEFAULT), val = k => t[k] || TITLE_DEFAULT[k];
   if(keys.every(k => val(k) === titles[k])){ toast("変更はありません"); return; }
-  saveTitles(t, `地図の見出しを変更：${keys.filter(k => !k.startsWith("ms")).map(k => `「${val(k)}」`).join("")}`);
+  saveTitles(t, `地図の見出しを変更：${keys.filter(k => !k.startsWith("ms") && k !== "sn").map(k => `「${val(k)}」`).join("")}`);
   toast("地図の見出しを保存しました");
+};
+$("#snEdit").addEventListener("input", e=>{
+  const i = e.target.closest("[data-sn]"); if(i) i.classList.toggle("chg", i.value.trim() !== (slotNames()[i.dataset.sn] || ""));
+});
+$("#snSave").onclick = ()=>{
+  const old = slotNames(), next = {}, changes = [];
+  document.querySelectorAll("#snEdit [data-sn]").forEach(i => {
+    const sid = i.dataset.sn, v = i.value.trim().replace(/枠$/, "");
+    if(v) next[sid] = v;
+    if((old[sid] || "") !== v) changes.push(`${slotLabel(sid)}→${v ? v + "枠" : slotDefName(SLOT[sid]) + "枠（元の名前）"}`);
+  });
+  if(!changes.length){ toast("変更はありません"); return; }
+  document.activeElement?.blur();
+  saveTitles({...titles, sn: Object.keys(next).length ? JSON.stringify(next) : ""}, `枠の名前を変更：${changes.join("、")}`);
+  toast("枠の名前を保存しました");
+};
+$("#snReset").onclick = ()=>{
+  document.querySelectorAll("#snEdit [data-sn]").forEach(i => { i.value = ""; i.classList.toggle("chg", !!slotNames()[i.dataset.sn]); });
+  toast("名前を元に戻しました。「保存」で確定します");
 };
 $("#titleReset").onclick = ()=>{
   $("#titleL").value = TITLE_DEFAULT.left; $("#titleR").value = TITLE_DEFAULT.right;
