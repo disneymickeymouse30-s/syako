@@ -154,6 +154,18 @@ main{padding:10px;max-width:1400px;margin:0 auto;padding-bottom:calc(30px + env(
 .gcard>.gh{background:var(--gc);color:var(--gt,#fff);font-weight:800;font-size:17px;padding:10px 14px;display:flex;align-items:center;gap:10px}
 .gcard>.gh .n{margin-left:auto;background:rgba(255,255,255,.3);border-radius:99px;padding:2px 12px;font-size:14px;white-space:nowrap}
 .gcard>.gb{padding:10px}
+/* 枠一覧：見出しへのリンクボタン */
+.lnav{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:4px 0 6px}
+.lnav button{background:var(--gc);color:var(--gt);border:0;border-radius:12px;min-height:48px;padding:6px 10px;font-size:15px;font-weight:800;
+  display:flex;align-items:center;justify-content:space-between;gap:6px;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.15);text-align:left;line-height:1.2}
+.lnav button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lnav button small{flex:none;font-size:12px;font-weight:700;background:rgba(255,255,255,.3);border-radius:99px;padding:2px 8px}
+@media (max-width:700px){ .lnav{grid-template-columns:1fr 1fr} }
+/* PC（画面の幅が広いとき）は表示しない。スマホのときだけ表示する */
+@media (min-width:701px){ .lnav,.ltop{display:none !important} }
+.lanchor{scroll-margin-top:calc(var(--hh,120px) + 8px)}
+.ltop{position:fixed;right:14px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:40;background:#1e293b;color:#fff;border:0;border-radius:99px;
+  padding:12px 16px;font-size:14px;font-weight:800;box-shadow:0 4px 14px rgba(0,0,0,.3);cursor:pointer}
 /* 設定タブ：折りたたみ（最初は閉じた状態） */
 .scard.fold>.gh{cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;min-height:28px}
 .scard.fold>.gh::after{content:"";flex:none;width:10px;height:10px;border-right:3px solid currentColor;border-bottom:3px solid currentColor;
@@ -258,6 +270,8 @@ dialog::backdrop{background:rgba(15,23,42,.45)}
 .vedit{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px;gap:6px;align-items:center;margin-bottom:6px}
 .vedit input,.vedit select{font-size:16px;padding:8px;border-radius:8px;border:1px solid #cbd5e1;width:100%;background:#fff;min-height:44px}
 .vedit select{padding:8px 2px 8px 6px}
+.vnewhint{font-size:12px;font-weight:700;color:#15803d;margin:10px 2px 4px}
+.vedit.vnew input,.vedit.vnew select{border:2px solid #16a34a;background:#f0fdf4}
 .vedit button{height:44px;border-radius:8px;border:1px solid #fca5a5;background:#fff;color:#b91c1c;font-size:18px;cursor:pointer}
 @media (max-width:600px){
   .top h1{font-size:16px}
@@ -438,7 +452,8 @@ dialog::backdrop{background:rgba(15,23,42,.45)}
     <div class="list" id="findList"></div>
   </section>
 
-  <section id="v-list" class="view"><div id="slotList"></div></section>
+  <section id="v-list" class="view"><div class="lnav" id="listNav"></div><div id="slotList"></div>
+    <button class="ltop" id="listTop" hidden>▲ 見出し一覧</button></section>
   <section id="v-cars" class="view"><div id="carList"></div></section>
   <section id="v-log" class="view"><div class="log" id="log"></div></section>
 
@@ -1189,9 +1204,14 @@ function renderList(){
         <select data-s="${s.id}">${carOptions(s.id)}</select></div>`;
     }
     body += `</div>`;
-    h += gcard(`🅿 ${esc(L.title)}`, list.length, "枠", L.gc, L.gl, L.gt, body);
+    h += `<div class="lanchor" id="la-${AREAS.indexOf(area)}">` + gcard(`🅿 ${esc(L.title)}`, list.length, "枠", L.gc, L.gl, L.gt, body) + `</div>`;
   }
   $("#slotList").innerHTML = h;
+  // 最上部：各地図の見出しへのリンクボタン（色は下の見出しと同じ）
+  $("#listNav").innerHTML = AREAS.map((area, i) => {
+    const L = look[area], n = SLOTS.filter(x=>x.area===area).length;
+    return `<button type="button" data-la="${i}" style="--gc:${L.gc};--gt:${L.gt}" title="${esc(L.title)}"><span>${esc(L.title)}</span><small>${n}枠</small></button>`;
+  }).join("");
 }
 function locOptions(cur){
   let o = `<option value="" ${!cur?"selected":""}>${UNSET}</option>` +
@@ -1270,7 +1290,7 @@ function renderSettings(){
         `<optgroup label="${esc(areaTitle(area))}">` + SLOTS.filter(s=>s.area===area && !s.zone).map(s=>`<option value="${s.id}" ${hv===s.id?"selected":""}>${esc(s.lt ? `(${areaTitle(s.area)})${s.lt}枠` : slotLabel(s.id))}</option>`).join("") + `</optgroup>`).join("")
       + `<optgroup label="共通ゾーン（何台でも）"><option value="${ZH("ミニバス")}" ${hv===ZH("ミニバス")?"selected":""}>ミニバス共通ゾーン（西南）</option></optgroup>`
       + `<optgroup label="出庫先">` + HOME_AWAY.map(c=>`<option value="${AW(c)}" ${draft[id].home===AW(c)?"selected":""}>${esc(c)}</option>`).join("") + `</optgroup>`;
-    return `<div class="vedit"><input data-n="${id}" value="${esc(draft[id].name)}"><select data-h="${id}">${opts}</select><button data-del="${id}" title="削除">×</button></div>`;
+    return `${draft[id]._new ? `<div class="vnewhint">🆕 名前と定位置を入れて「保存」を押してください</div>` : ""}<div class="vedit${draft[id]._new ? " vnew" : ""}"><input data-n="${id}" value="${esc(draft[id].name)}"><select data-h="${id}">${opts}</select><button data-del="${id}" title="削除">×</button></div>`;
   }).join("");
   $("#myName").value = myName;
   $("#titleL").value = titles.left; $("#titleR").value = titles.right;
@@ -1620,6 +1640,16 @@ $("#carList").addEventListener("change", e=>{
   else if(to === OUT) putOutside(vid);
   else placeInSlot(to, vid);
 });
+$("#listNav").addEventListener("click", e=>{
+  const b = e.target.closest("[data-la]"); if(!b) return;
+  document.documentElement.style.setProperty("--hh", document.querySelector("header").offsetHeight + "px");
+  document.getElementById("la-" + b.dataset.la)?.scrollIntoView({block:"start", behavior:"smooth"});
+});
+$("#listTop").onclick = ()=> scrollTo({top:0, behavior:"smooth"});
+addEventListener("scroll", ()=>{
+  const on = $("#v-list").classList.contains("on"), nav = $("#listNav").getBoundingClientRect();
+  $("#listTop").hidden = !(on && nav.bottom < document.querySelector("header").offsetHeight);
+}, {passive:true});
 function showMap(){ document.querySelector('.tabs button[data-v="map"]').click(); }
 document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{
   document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("on",x===b));
@@ -1650,11 +1680,8 @@ applyZoom();
 /* ---------- 設定 ---------- */
 $("#myName").addEventListener("change", e=>{ myName = e.target.value.trim(); localStorage.setItem("garage_name", myName); toast("表示名を保存しました"); });
 $("#vEdit").addEventListener("input", e=>{ if(e.target.dataset.n) draft[e.target.dataset.n].name = e.target.value; });
-// 名前を書き終えたら（入力欄から離れたら）並び順を更新する
-$("#vEdit").addEventListener("change", e=>{
-  const id = e.target.dataset.n; if(!id || !draft?.[id]) return;
-  delete draft[id]._new; setTimeout(renderSettings, 0);
-});
+// 名前を書き換えても、ここでは並べ替えない（並べ替えると、続けてタップした定位置のプルダウンが閉じてしまうため）。
+// 並び順は「保存」したときに更新する。
 $("#vEdit").addEventListener("change", e=>{
   if(e.target.dataset.h!==undefined){
     const id = e.target.dataset.h, sid = e.target.value || null;
@@ -1724,12 +1751,25 @@ $("#addCar").onclick = ()=>{
   if(inp){ inp.scrollIntoView({block:"center", behavior:"smooth"}); inp.select(); }
 };
 $("#saveCars").onclick = async ()=>{
+  document.activeElement?.blur();
+  const news = Object.keys(draft).filter(id => draft[id]._new);
+  const noName = news.find(id => !(draft[id].name||"").trim() || draft[id].name.trim() === "新しい車両");
+  if(noName){
+    toast("追加した車両の名前を入れてください");
+    const inp = $(`#vEdit input[data-n="${noName}"]`); if(inp){ inp.scrollIntoView({block:"center"}); inp.focus(); inp.select(); }
+    return;
+  }
+  const noHome = news.filter(id => !draft[id].home);
+  if(noHome.length && !(await ask(`${noHome.map(id => draft[id].name.trim()).join("、")} の定位置が決まっていません`, "このまま（定位置なしで）保存しますか？「いいえ」で戻って定位置を選べます。"))){
+    const sel = $(`#vEdit select[data-h="${noHome[0]}"]`); if(sel) sel.scrollIntoView({block:"center"});
+    return;
+  }
   // 名前・定位置・並び順だけを保存（今いる場所は上書きしない）
   const ops = [];
   for(const id in draft){
     const name = (draft[id].name||"").trim() || "名称未設定";
     if(vehicles[id]) ops.push({op:"patch", coll:"vehicles", id, value:{name, home:draft[id].home || null, order:draft[id].order ?? 0}});
-    else ops.push({op:"set", coll:"vehicles", id, value:{...draft[id], name, home:draft[id].home || null}});
+    else { const {_new, ...v} = draft[id]; ops.push({op:"set", coll:"vehicles", id, value:{...v, name, home:draft[id].home || null}}); }
   }
   for(const id in vehicles) if(!draft[id]) ops.push({op:"delete", coll:"vehicles", id});
   draft = null;
