@@ -130,7 +130,7 @@ main{padding:10px;max-width:1400px;margin:0 auto;padding-bottom:calc(30px + env(
 .ndlg .fs{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:14px;color:var(--sub)}
 .ndlg .fs input{flex:1}
 
-/* ---- 使用禁止の一覧（マップの下） ---- */
+/* ---- 駐車禁止の一覧（マップの下） ---- */
 .bp[hidden]{display:none}
 .bp{margin-top:12px;border-radius:14px;overflow:hidden;border:2px solid #dc2626;background:#fef2f2;box-shadow:0 1px 4px rgba(0,0,0,.08)}
 .bp .bph{background:#dc2626;color:#fff;font-weight:800;font-size:16px;padding:9px 14px;display:flex;align-items:center;gap:8px}
@@ -149,12 +149,12 @@ main{padding:10px;max-width:1400px;margin:0 auto;padding-bottom:calc(30px + env(
 .bpcard .mgok{font-size:12px;color:var(--magtext);font-weight:700;background:var(--mag);border:1px solid var(--magline);border-radius:99px;padding:3px 10px}
 .bpcard small{margin-left:auto;color:var(--sub);font-size:11px}
 
-/* ---- グループの見やすい箱（枠一覧・車両） ---- */
+/* ---- グループの見やすい箱（駐車枠・出庫先） ---- */
 .gcard{border-radius:14px;margin:14px 0;overflow:hidden;border:2px solid var(--gc);background:var(--gl);box-shadow:0 1px 4px rgba(0,0,0,.08)}
 .gcard>.gh{background:var(--gc);color:var(--gt,#fff);font-weight:800;font-size:17px;padding:10px 14px;display:flex;align-items:center;gap:10px}
 .gcard>.gh .n{margin-left:auto;background:rgba(255,255,255,.3);border-radius:99px;padding:2px 12px;font-size:14px;white-space:nowrap}
 .gcard>.gb{padding:10px}
-/* 枠一覧：見出しへのリンクボタン */
+/* 駐車枠タブ：見出しへのリンクボタン */
 .lnav{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:4px 0 6px}
 .lnav button{background:var(--gc);color:var(--gt);border:0;border-radius:12px;min-height:48px;padding:6px 10px;font-size:15px;font-weight:800;
   display:flex;align-items:center;justify-content:space-between;gap:6px;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.15);text-align:left;line-height:1.2}
@@ -163,6 +163,7 @@ main{padding:10px;max-width:1400px;margin:0 auto;padding-bottom:calc(30px + env(
 @media (max-width:700px){ .lnav{grid-template-columns:1fr 1fr} }
 /* PC（画面の幅が広いとき）は表示しない。スマホのときだけ表示する */
 @media (min-width:701px){ .lnav,.ltop{display:none !important} }
+@media (max-width:700px){ #slotList{padding-bottom:45vh} }   /* 一番下の見出しへ移ったときも、見出しが画面の上に来るように */
 .lanchor{scroll-margin-top:calc(var(--hh,120px) + 8px)}
 .ltop{position:fixed;right:14px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:40;background:#1e293b;color:#fff;border:0;border-radius:99px;
   padding:12px 16px;font-size:14px;font-weight:800;box-shadow:0 4px 14px rgba(0,0,0,.3);cursor:pointer}
@@ -179,6 +180,11 @@ main{padding:10px;max-width:1400px;margin:0 auto;padding-bottom:calc(30px + env(
 .gcard.sub{margin:10px 0;border-width:2px}
 .gcard.sub>.gh{font-size:15px;padding:8px 12px}
 .gcard.sub.zero{opacity:.7}
+.awaygrid.top{margin:0}
+.gcard.aw1{margin:0 0 12px}
+.gcard.aw1.zero{opacity:.7}
+.gcard.aw1.zero>.gb{padding:6px 12px}
+.gcard.aw1 .list{grid-template-columns:1fr}
 .gcard.sub.zero>.gb{padding:6px 12px}
 .gcard .row{box-shadow:0 1px 2px rgba(0,0,0,.08)}
 .awaygrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:0 12px}
@@ -270,6 +276,8 @@ dialog::backdrop{background:rgba(15,23,42,.45)}
 .vedit{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px;gap:6px;align-items:center;margin-bottom:6px}
 .vedit input,.vedit select{font-size:16px;padding:8px;border-radius:8px;border:1px solid #cbd5e1;width:100%;background:#fff;min-height:44px}
 .vedit select{padding:8px 2px 8px 6px}
+.dhint{margin:6px 2px 0;font-size:13px;font-weight:700;color:#b91c1c}
+#dSel:disabled,#dAway:disabled{background:#f1f5f9;color:#94a3b8}
 .vnewhint{font-size:12px;font-weight:700;color:#15803d;margin:10px 2px 4px}
 .vedit.vnew input,.vedit.vnew select{border:2px solid #16a34a;background:#f0fdf4}
 .vedit button{height:44px;border-radius:8px;border:1px solid #fca5a5;background:#fff;color:#b91c1c;font-size:18px;cursor:pointer}
@@ -345,6 +353,22 @@ dialog::backdrop{background:rgba(15,23,42,.45)}
 .mapswitch button.on{background:#fff;color:#0f172a;box-shadow:0 1px 3px rgba(0,0,0,.15)}
 .map .sec.small{font-size:2cqw;letter-spacing:0}
 @media (max-width:700px){ .mapswitch{grid-template-columns:1fr 1fr} .mapswitch button{min-height:38px;font-size:13px} }
+/* 図の切り替え（マップタブ・設定のマグネットの大きさ）：濃い色のヘッダーに合わせたカード型 */
+.mapcards{background:none;padding:0;gap:8px;margin:2px 0 10px}
+.mapcards button{position:relative;display:flex;align-items:center;gap:10px;text-align:left;min-height:56px;padding:8px 12px 8px 14px;
+  background:#fff;border:1px solid #dbe1e8;border-radius:14px;box-shadow:0 1px 2px rgba(15,23,42,.06);color:var(--ink);overflow:hidden;
+  transition:background .15s,box-shadow .15s,transform .1s;-webkit-tap-highlight-color:transparent}
+.mapcards button::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--ac)}
+.mapcards button:active{transform:scale(.98)}
+.mapcards .dot{flex:none;width:12px;height:12px;border-radius:50%;background:var(--ac);box-shadow:0 0 0 3px color-mix(in srgb,var(--ac) 25%,transparent)}
+.mapcards .t{display:flex;flex-direction:column;min-width:0;line-height:1.25}
+.mapcards .t b{font-size:15px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mapcards .t small{font-size:11px;font-weight:600;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mapcards button.on{background:var(--ink);border-color:var(--ink);color:#fff;box-shadow:0 4px 12px rgba(31,42,55,.28)}
+.mapcards button.on .t small{color:#cbd5e1}
+.mapcards button.on::after{content:"";position:absolute;right:12px;top:50%;width:7px;height:12px;margin-top:-8px;border:solid var(--ac);border-width:0 3px 3px 0;transform:rotate(45deg)}
+.mapcards button.on .t{padding-right:16px}
+@media (max-width:700px){ .mapcards button{min-height:54px;padding:7px 10px 7px 13px;gap:8px} .mapcards .t b{font-size:14px} }
 .map .sec.v{writing-mode:vertical-rl;letter-spacing:.1em}
 .map .sec.teal{background:#34d399;color:#0b3b2e}
 .map .sec.pink{background:#f5d0fe;color:#111;font-weight:700;font-size:2.4cqw}
@@ -384,9 +408,6 @@ dialog::backdrop{background:rgba(15,23,42,.45)}
 .mspreview .slot{pointer-events:none}
 .mspreview .mag{pointer-events:none}
 .msmaps{margin-bottom:12px}
-.msmaps button{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.2;padding:4px 2px}
-.msmaps button small{font-size:11px;color:#64748b;font-weight:600}
-.msmaps button.on small{color:#1d4ed8}
 </style>
 </head>
 <body>
@@ -398,8 +419,8 @@ dialog::backdrop{background:rgba(15,23,42,.45)}
   <nav class="tabs">
     <button data-v="map" class="on">マップ</button>
     <button data-v="find">車両検索</button>
-    <button data-v="list">枠一覧</button>
-    <button data-v="cars">車両</button>
+    <button data-v="cars">出庫先</button>
+    <button data-v="list">駐車枠</button>
     <button data-v="log">履歴</button>
     <button data-v="set">設定</button>
   </nav>
@@ -407,7 +428,7 @@ dialog::backdrop{background:rgba(15,23,42,.45)}
 
 <main>
   <section id="v-map" class="view on">
-    <div class="mapswitch" id="mapSwitch"></div>
+    <div class="mapswitch mapcards" id="mapSwitch"></div>
     <div class="summary" id="summary" hidden></div>
     <div class="pcbar">
       <button class="btn note" data-act="note">＋ 注意書き</button>
@@ -435,7 +456,7 @@ dialog::backdrop{background:rgba(15,23,42,.45)}
       <span><i style="background:#e5e7eb"></i>空車</span>
       <span><i style="background:#fecaca;border:1px solid #dc2626"></i>2台重なっている（要確認）</span>
       <span><i class="mg"></i>枠外</span>
-      <span><i style="background:#fde2e2;border:1px solid #ef4444"></i>使用禁止</span>
+      <span><i style="background:#fde2e2;border:1px solid #ef4444"></i>駐車禁止</span>
       <span><i style="background:#fef9c3;border:1px solid #eab308;border-radius:3px;width:18px"></i>注意書き</span>
     </div>
     <div class="bp" id="blockPanel"></div>
@@ -443,7 +464,7 @@ dialog::backdrop{background:rgba(15,23,42,.45)}
 
   <section id="v-find" class="view">
     <div class="card findbox">
-      <h3>🔍 車両名を入れて候補をタップすると、その車がある場所へジャンプします（車庫の車は地図、出庫先の車は「車両」タブ）</h3>
+      <h3>🔍 車両名を入れて候補をタップすると、その車がある場所へジャンプします（車庫の車は地図、出庫先の車は「出庫先」タブ）</h3>
       <div class="fq">
         <input id="findQ" type="search" placeholder="車両名で検索（例：4K）" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
         <div id="findCand" class="fcand" hidden></div>
@@ -505,7 +526,7 @@ dialog::backdrop{background:rgba(15,23,42,.45)}
       </div>
     </div>
     <div class="gcard scard" style="--gc:#7c3aed;--gl:#f5f3ff">
-      <div class="gh">🅿 枠の名前<span class="n">アルファベット以外の枠</span></div>
+      <div class="gh">🅿 駐車枠の名前<span class="n">アルファベット以外の枠</span></div>
       <div class="gb">
         <p class="count" style="margin:0 2px 10px">左が今の名前です。右に新しい名前を入れて「保存」を押してください。空欄の枠は今の名前のままです（「枠」は自動で付きます）。</p>
         <div id="snEdit"></div>
@@ -516,7 +537,7 @@ dialog::backdrop{background:rgba(15,23,42,.45)}
       <div class="gh">🧲 マグネットの大きさ<span class="n">図ごと・全員共通</span></div>
       <div class="gb">
         <p class="count" style="margin:0 2px 6px">変える図を選んでください</p>
-        <div class="mapswitch msmaps" id="msMaps"></div>
+        <div class="mapswitch mapcards msmaps" id="msMaps"></div>
         <div class="msrow">
           <button class="btn msbtn" id="msDown" aria-label="小さく">－</button>
           <div class="msval"><b id="msVal">100%</b><small>標準＝100%</small></div>
@@ -582,10 +603,11 @@ dialog::backdrop{background:rgba(15,23,42,.45)}
     <h3 id="dTitle" tabindex="-1" autofocus style="outline:none"></h3>
     <p id="dSub"></p>
     <select id="dSel"></select>
+    <p class="dhint" id="dSelHint" hidden>車を置くには、先に「⛔ 駐車禁止を解除」を押してください。</p>
     <div class="acts">
       <button class="btn wide" value="home" id="dHome">定位置の車に戻す</button>
       <button class="btn blue" value="out" id="dOut">枠外に置く（マグネット）</button>
-      <button class="btn blockbtn" value="block" id="dBlock">⛔ 使用禁止</button>
+      <button class="btn blockbtn" value="block" id="dBlock">⛔ 駐車禁止</button>
       <div class="awayrow"><label>出庫先</label><select id="dAway"></select><button class="btn" value="clear">空ける</button></div>
       <button class="btn" value="cancel">キャンセル</button>
       <button class="btn primary" value="ok">決定</button>
@@ -672,7 +694,7 @@ const SLOTS = [
   {id:"R3", x:2095, y:715, w:112, h:240, v:1, def:"FP1"},
   {id:"R4", x:2105, y:955, w:102, h:250, v:1, def:"アルファード"},
   {id:"R5", x:2135, y:1230,w:95,  h:105, v:0, def:"ミニキャブ", fs:.8},
-  {id:"R6", x:1890, y:1360,w:115, h:250, v:1, def:"小ルート"},
+  {id:"R6", x:1890, y:1360,w:115, h:250, v:1, def:"フィルムワゴン6916"},   // 旧「小ルート」
   {id:"R7", x:2005, y:1360,w:115, h:250, v:1, def:"ランクル"},
   {id:"R8", x:2120, y:1360,w:112, h:250, v:1, def:"1BOX 3792"},
   /* ---- 西南・西北の図（写真 2102×1574px を基準にした座標） ---- */
@@ -817,7 +839,7 @@ function isAtHome(v){ return !!v.loc && (v.loc === v.home || (isZone(v.home) && 
 const SLOT = Object.fromEntries(SLOTS.map(s => [s.id, s]));
 const OUT = "out";
 /* 「出庫先」カテゴリの中身（ここを書き換えると出庫先を変更できます） */
-const AWAY = ["留置・出張","稼働中","千代田","技研","第７共同ビル","多摩","地方局","工場入"];
+const AWAY = ["留置・出張","稼働中","千代田","技研","第７共同ビル","多摩","地方局","テクノ","工場入"];
 /* 名前を変えた出庫先（古い名前 → 新しい名前）。保存済みのデータも自動で置き換えます */
 const AWAY_RENAME = {"第7":"第７共同ビル"};
 /* 名前を変えた車両（古い名前 → 新しい名前）。保存済みのデータも自動で置き換えます */
@@ -830,10 +852,10 @@ const DEFAULT_AWAY = "稼働中";
 const UNSET = "ーーー";
 /* 出庫先ごとの色（見出しの色, 薄い背景色）。AWAY と同じ順番 */
 const AWAY_COLORS = [["#7c3aed","#f3effe"],["#16a34a","#ecfdf3"],["#2563eb","#eef4ff"],["#0891b2","#ecfeff"],
-                     ["#b45309","#fff7e6"],["#db2777","#fdf0f6"],["#ea580c","#fff3ec"],["#4b5563","#f3f4f6"]];
+                     ["#b45309","#fff7e6"],["#db2777","#fdf0f6"],["#ea580c","#fff3ec"],["#0f766e","#ecfdf8"],["#4b5563","#f3f4f6"]];
 const awayColor = c => AWAY_COLORS[AWAY.indexOf(c) % AWAY_COLORS.length] || ["#4b5563","#f3f4f6"];               // 枠を空けたときなどに最初に選ばれる出庫先
 const AW = c => "away:" + c;
-const HOME_AWAY = ["千代田","技研","第７共同ビル","多摩","地方局"];   // 定位置として選べる出庫先                 // 保存する値
+const HOME_AWAY = ["千代田","技研","第７共同ビル","多摩","地方局","テクノ"];   // 定位置として選べる出庫先                 // 保存する値
 const gcard = (title, n, unit, gc, gl, gt, body, cls="") =>
   `<section class="gcard ${cls}" style="--gc:${gc};--gl:${gl};${gt?`--gt:${gt};`:""}"><div class="gh">${title}<span class="n">${n}${unit}</span></div><div class="gb">${body}</div></section>`;
 const isAway = loc => typeof loc === "string" && loc.startsWith("away:");
@@ -844,7 +866,7 @@ const inGarage = loc => !!SLOT[loc];
    vehicles[vid] = {name, home, order, loc, mx, my, rot}
    loc: 枠ID ／ "out"（枠外・マグネット）／ "away:稼働中" など（出庫先）／ null（未設定）
    mx,my: マグネット中心（地図の幅・高さに対する％）、rot: 0/90/180/270（0＝前が右） */
-const TITLE_DEFAULT = {left:"3F車庫", right:"検車室前", sw:"西南", nw:"西北", t4:"4通", kita:"北口", shv:"足立SHV", ms:"1", ms_main:"1", ms_west:"1.2", ms_north:"1.9", ms_shv:"1.7", sn:""};   // sn = 枠の名前の変更（{枠id:名前} をJSONで）   // ms_図 = その図のマグネットの大きさ（1 = 標準。空なら ms を使う）
+const TITLE_DEFAULT = {left:"3F車庫", right:"検車室前", sw:"西南", nw:"西北", t4:"4通", kita:"北口", shv:"足立SHV", ms:"1", ms_main:"1", ms_west:"1.2", ms_north:"1.9", ms_shv:"1.7", sn:"", seedv:""};   // seedv = 追加の初期車両を登録済みか   // sn = 枠の名前の変更（{枠id:名前} をJSONで）   // ms_図 = その図のマグネットの大きさ（1 = 標準。空なら ms を使う）
 let titles = {...TITLE_DEFAULT};
 // 前の初期の見出し「3F車庫　2024年7月〜」のままなら、新しい初期の見出し「3F車庫」として扱う（自分で変えた見出しはそのまま）
 function fixTitles(t){
@@ -853,7 +875,7 @@ function fixTitles(t){
   return t;
 }
 let vehicles = {}, logs = [], blocks = {}, notes = {};   // notes[id] = {text, x, y, w, h, fs}（x,y＝中心、w,h＝地図に対する％）   // blocks[枠ID] = {reason, t, by}
-const BLOCK = "__block";
+const BLOCK = "__block", UNBLOCK = "__unblock";
 let online = false;   // Azure の API につながっているか
 const $ = q => document.querySelector(q);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -867,6 +889,58 @@ function seed(){
   });
   return v;
 }
+// 追加の初期車両（定位置なし・場所未設定「ーーー」）。同じ名前が2台ある車は 1・2 を付けて区別する
+const EXTRA_CARS = ["フィルムワゴン6916","ミニバス3016","N-16","AK-32","LH-32","S-2","HA-1","Wakey号","測定車","技研ハイエース",
+  "T-2","FP-4","広域車1","広域車2","AM-31","AT-12","いすず","日野","地方局1","地方局2"];
+// あとから足した初期車両（seedv がこの番号より前のデータに1回だけ足す）
+const EXTRA_CARS_LATER = [{name:"AHP-4", v:4}];
+// 追加の初期車両の定位置（出庫先）。最初の場所もその出庫先にする
+const EXTRA_HOMES = {"Wakey号":"第７共同ビル", "測定車":"技研", "技研ハイエース":"技研", "T-2":"テクノ", "FP-4":"多摩",
+  "広域車1":"地方局", "広域車2":"地方局", "AT-12":"千代田", "AHP-4":"千代田", "S-2":"テクノ"};
+const EXTRA_V = "5";   // 1 = 車を追加済み、2 = 定位置も設定済み、3 = 場所も定位置の出庫先にした、4 = AHP-4 を追加、5 = S-2の定位置・小ルート→フィルムワゴン6916
+const extraHome = name => EXTRA_HOMES[name] ? AW(EXTRA_HOMES[name]) : null;
+// まだ足していなければ1回だけ足す（同じ名前の車がいれば足さない）。足したあとに削除した車は、もう足さない
+function missingExtraCars(vs){
+  const done = +titles.seedv || 0;
+  const names = new Set(Object.values(vs||{}).map(v => v.name)), add = {};
+  const put = (name, id, order) => { if(!names.has(name) && !vs[id]) add[id] = {name, home:extraHome(name), order, loc:extraHome(name), mx:0, my:0, rot:0}; };
+  if(!done) EXTRA_CARS.forEach((name, i) => put(name, "x" + String(i+1).padStart(2,"0"), 1000+i));
+  EXTRA_CARS_LATER.forEach((c, i) => { if(done < c.v) put(c.name, "x" + String(EXTRA_CARS.length+i+1).padStart(2,"0"), 1000+EXTRA_CARS.length+i); });
+  return add;
+}
+// 版5：S-2 の定位置をテクノに（場所が「ーーー」ならテクノへ）。
+// 車両「小ルート」はフィルムワゴン6916のこと：小ルートの車を「フィルムワゴン6916」に名前を変え（場所・定位置＝小ルート枠はそのまま）、
+// あとから追加した同じ名前の車は消す。小ルートの車がもういないときは、6916の定位置を小ルート枠（R6）にする（ほかの車の定位置でなければ）
+function extraV5Fix(vs){
+  const out = {patch:{}, del:[]};
+  if((+titles.seedv || 0) >= 5) return out;
+  const ent = Object.entries(vs||{});
+  const s2 = ent.find(([,v]) => v.name === "S-2");
+  if(s2 && !s2[1].home){ out.patch[s2[0]] = {home:AW("テクノ")}; if(!s2[1].loc) out.patch[s2[0]].loc = AW("テクノ"); }
+  const old = ent.find(([,v]) => v.name === "小ルート"), fw = ent.filter(([,v]) => v.name === "フィルムワゴン6916");
+  if(old){
+    out.patch[old[0]] = {name:"フィルムワゴン6916"};
+    for(const [id] of fw) out.del.push(id);
+  }else if(fw.length && !fw[0][1].home && !ent.some(([,v]) => v.home === "R6")){
+    out.patch[fw[0][0]] = {home:"R6"};
+  }
+  return out;
+}
+// 車だけ追加済み（seedv = 1）のデータに、定位置を1回だけ入れる（定位置を自分で決めた車はそのまま）
+// 場所が「ーーー」のままの車は、定位置の出庫先に置く（すでに場所を決めた車はそのまま）
+function extraHomePatches(vs){
+  if(titles.seedv !== "1" && titles.seedv !== "2") return {};   // 場所・定位置を入れるのは版1・2のデータだけ（版3以降はもう入れてある）
+  const out = {};
+  for(const [id,v] of Object.entries(vs||{})){
+    const h = extraHome(v.name); if(!h) continue;
+    const p = {};
+    if(titles.seedv === "1" && !v.home) p.home = h;
+    const home = p.home || v.home;
+    if(!v.loc && home === h) p.loc = h;
+    if(Object.keys(p).length) out[id] = p;
+  }
+  return out;
+}
 // 旧版（assign形式）のデータを車ごとの場所へ移す
 function fixLoc(loc){ if(!loc) return null; if(isAway(loc) && AWAY_RENAME[awayName(loc)]) return AW(AWAY_RENAME[awayName(loc)]); return loc; }
 // 西南・西北の図を追加したときの車：まだ登録されていない車だけを足す（同じ名前の車がいれば足さない）
@@ -875,7 +949,7 @@ function missingWestCars(vs){
   for(const [id,v] of Object.entries(seed())) if(SLOT[v.loc]?.map !== "main" && !vs[id] && !names.has(v.name)) add[id] = v;
   return add;
 }
-// 最初から使用禁止にしておく枠（北口の工事中）。その図の車を初めて登録するときに1回だけ
+// 最初から駐車禁止にしておく枠（北口の工事中）。その図の車を初めて登録するときに1回だけ
 function initBlocksFor(addedVehicles){
   const maps = new Set(Object.values(addedVehicles).map(v => SLOT[v.loc]?.map));
   const out = {};
@@ -996,15 +1070,15 @@ function blockSlot(sid){
   const cars = carsIn(sid), label = slotLabel(sid);
   if(cars.length){
     const patch = {}; cars.forEach(v => patch[v] = {loc:null});
-    writeCars(patch, `${cars.map(v=>vehicles[v].name).join("、")} を「${UNSET}」に（${label}を使用禁止にするため）`);
+    writeCars(patch, `${cars.map(v=>vehicles[v].name).join("、")} を「${UNSET}」に（${label}を駐車禁止にするため）`);
   }
-  writeBlock(sid, {reason:"", t:Date.now(), by:myName||"名無し"}, `${label} を使用禁止に`);
-  toast(`${label} を使用禁止にしました。マップの下で理由の入力や、定位置の車のマグネット化ができます`); flash(sid);
+  writeBlock(sid, {reason:"", t:Date.now(), by:myName||"名無し"}, `${label} を駐車禁止に`);
+  toast(`${label} を駐車禁止にしました。マップの下で理由の入力や、定位置の車のマグネット化ができます`); flash(sid);
 }
 function unblockSlot(sid, silent){
   if(!blocks[sid]) return;
-  writeBlock(sid, null, `${slotLabel(sid)} の使用禁止を解除`);
-  if(!silent) toast(`${slotLabel(sid)} の使用禁止を解除しました`);
+  writeBlock(sid, null, `${slotLabel(sid)} の駐車禁止を解除`);
+  if(!silent) toast(`${slotLabel(sid)} の駐車禁止を解除しました`);
 }
 // patch: { vid: {loc, mx, my, rot, ...} }
 async function writeCars(patch, logText){
@@ -1015,7 +1089,11 @@ async function writeCars(patch, logText){
 // 枠に車を置く（その枠にいた別の車は出庫先 away へ、選んだ車は元の場所から自動で移動）
 function placeInSlot(sid, vid, away){
   away = away || null;
-  if(blocks[sid]) unblockSlot(sid, true);
+  // 駐車禁止の枠には、解除するまで車を置けない
+  if(blocks[sid]){
+    if(vid) toast(`${slotLabel(sid)} は駐車禁止です。車を置くには、先に「駐車禁止を解除」してください`);
+    return;
+  }
   const patch = {}; const notes = [];
   for(const other of carsIn(sid)) if(other !== vid){ patch[other] = {loc:away}; notes.push(away ? `${vehicles[other].name}は出庫先・${awayName(away)}へ` : `${vehicles[other].name}は「${UNSET}」に`); }
   let text;
@@ -1071,7 +1149,14 @@ function backHome(vid){
     if(!free){ toast(`${zoneName(v.home)}共通ゾーンに空いている枠がありません`); return; }
     placeInSlot(free.id, vid); return;
   }
-  if(!v.home || !SLOT[v.home]){ toast("この車には定位置がありません"); return; }
+  if(!v.home || !SLOT[v.home]){
+    // 定位置が「ーーー（場所未設定）」の車は「ーーー」に戻す
+    if(!v.loc){ toast(`${v.name} はすでに「${UNSET}」です`); return; }
+    const from = locLabel(v.loc);
+    writeCars({[vid]:{loc:null}}, `${v.name} を定位置（${UNSET}）へ戻した（${from}から）`);
+    toast(`${v.name} を「${UNSET}（場所未設定）」に戻しました`);
+    return;
+  }
   placeInSlot(v.home, vid);
 }
 
@@ -1091,9 +1176,16 @@ function magFont(name){
 }
 const magMap = v => v.mm || "main";     // マグネットを置いた図
 const noteMap = n => n.map || "main";   // 注意書きを貼った図
+// 図の切り替えボタン：図ごとの色の印＋名前＋使っている枠の数
+const MAP_ACCENT = {main:"#f6e70f", west:"#22c55e", north:"#f97316", shv:"#14b8a6"};
 function renderMapSwitch(){
   const el = $("#mapSwitch"); if(!el) return;
-  el.innerHTML = Object.entries(MAPS).map(([k,m]) => `<button data-map="${k}" class="${k===curMap?"on":""}">${esc(m.name)}</button>`).join("");
+  el.innerHTML = Object.entries(MAPS).map(([k,m]) => {
+    const list = SLOTS.filter(s => s.map === k), used = list.filter(s => carsIn(s.id).length).length;
+    const blk = list.filter(s => blocks[s.id]).length;
+    return `<button type="button" data-map="${k}" class="${k===curMap?"on":""}" style="--ac:${MAP_ACCENT[k]}" aria-pressed="${k===curMap}">
+      <i class="dot"></i><span class="t"><b>${esc(m.name)}</b><small>${used}/${list.length}枠 使用中${blk ? `・⛔${blk}` : ""}</small></span></button>`;
+  }).join("");
 }
 function setMap(k){
   if(!MAPS[k] || k === curMap) return;
@@ -1105,7 +1197,7 @@ const PHONE_TX = {shv:2, north:1.5};   // スマホのときの枠の文字の�
 PHONE.addEventListener?.("change", ()=>renderMap());
 function renderMap(){
   if(dragging){ pendingRender = true; return; }
-  if(blockedMap !== null && blockedMap !== curMap) setTimeout(renderBlocked, 0);   // 図を切り替えたら使用禁止の欄も切り替える
+  if(blockedMap !== null && blockedMap !== curMap) setTimeout(renderBlocked, 0);   // 図を切り替えたら駐車禁止の欄も切り替える
   const M = MAPS[curMap], W = M.W, H = M.H;
   $("#map").style.aspectRatio = `${W}/${H}`;
   $("#map").style.setProperty("--ms", magScale());
@@ -1128,7 +1220,7 @@ function renderMap(){
       lt = `<span class="lt" style="${lpos}">${s.lt}</span>`;
     }
     const hn = home ? `<small class="hn">定：${esc(vehicles[home].name)}</small>` : s.zone ? `<small class="hn">${esc(s.zone)}</small>` : "";
-    const nm = blk ? `使用禁止${hn}` : !vid ? `空車${hn}` : esc(vehicles[vid].name) + (cars.length>1 ? `＋${cars.length-1}` : "");
+    const nm = blk ? `駐車禁止${hn}` : !vid ? `空車${hn}` : esc(vehicles[vid].name) + (cars.length>1 ? `＋${cars.length-1}` : "");
     const homeTxt = vid && vid!==home && home ? `<span class="home" style="left:.4cqw;top:.3cqw">定:${esc(vehicles[home].name)}</span>` : "";
     // 西南・西北の細い枠：長い名前は1列に収まるように文字を小さくする
     let fit = s.fs || TX > 1 ? `;--nmfs:${(s.fs||1) * TX}` : "";
@@ -1184,10 +1276,13 @@ function renderSummary(){
   $("#summary").innerHTML = `<span>車庫内 ${inSlot+out}台（枠内${inSlot}・<b style="color:#1d4ed8">枠外${out}</b>）</span>` +
     (aw.length ? `<span class="aw">車庫外 ${aw.reduce((a,x)=>a+x[1],0)}台（${aw.map(([c,n])=>esc(c)+n).join("・")}）</span>` : `<span class="aw">車庫外 0台</span>`) +
     (unset ? `<span class="aw">${UNSET} ${unset}台</span>` : "") +
-    (nb ? `<span style="color:#b91c1c">使用禁止 ${nb}枠</span>` : "");
+    (nb ? `<span style="color:#b91c1c">駐車禁止 ${nb}枠</span>` : "");
 }
 
 function carOptions(forSid, withBlock = true){
+  // 駐車禁止の枠：解除するまで車は選べない
+  if(blocks[forSid]) return `<option value="${BLOCK}" selected>⛔ 駐車禁止中（車は選べません）</option>` +
+    (withBlock ? `<option value="${UNBLOCK}">✓ 駐車禁止を解除する</option>` : "");
   const vids = sortedVids(), cur = carsIn(forSid);
   let o = `<option value="" ${!cur.length && !blocks[forSid]?"selected":""}>ー 空車 ー</option>`;
   for(const v of cur) o += `<option value="${v}" selected>${esc(vehicles[v].name)}（現在）</option>`;
@@ -1197,7 +1292,7 @@ function carOptions(forSid, withBlock = true){
   if(gone.length) o += `<optgroup label="車庫外（出庫先）にいる車">` + gone.map(v=>`<option value="${v}">${esc(vehicles[v].name)}（${esc(locLabel(vehicles[v].loc))}）</option>`).join("") + `</optgroup>`;
   if(out.length) o += `<optgroup label="枠外の車">` + out.map(v=>`<option value="${v}">${esc(vehicles[v].name)}（枠外）</option>`).join("") + `</optgroup>`;
   if(other.length) o += `<optgroup label="他の枠から移動">` + other.map(v=>`<option value="${v}">${esc(vehicles[v].name)}（${esc(slotLabel(vehicles[v].loc))}）</option>`).join("") + `</optgroup>`;
-  if(withBlock) o += `<option value="${BLOCK}" ${blocks[forSid]?"selected":""}>⛔ 使用禁止</option>`;
+  if(withBlock) o += `<option value="${BLOCK}" ${blocks[forSid]?"selected":""}>⛔ 駐車禁止</option>`;
   return o;
 }
 function renderList(){
@@ -1215,18 +1310,22 @@ function renderList(){
       const cars = carsIn(s.id), home = homeVidOf(s.id), blk = blocks[s.id];
       const moved = cars[0] && cars[0] !== home && !(s.zone && vehicles[cars[0]].home === ZH(s.zone));
       body += `<div class="row ${blk?"blk":moved?"moved":""}"><span class="tag ${s.lt?"":"plain"}">${s.lt || (s.zone ? "共" : "枠")}</span>
-        <div class="meta"><b>${esc(slotLabel(s.id))}</b><small>定位置：${home?esc(vehicles[home].name):s.zone?esc(s.zone)+"共通ゾーン":"なし"}${blk?" ／ 使用禁止"+(blk.reason?"："+esc(blk.reason):""):""}${cars.length>1?" ／ ⚠2台":""}</small></div>
+        <div class="meta"><b>${esc(slotLabel(s.id))}</b><small>定位置：${home?esc(vehicles[home].name):s.zone?esc(s.zone)+"共通ゾーン":"なし"}${blk?" ／ 駐車禁止"+(blk.reason?"："+esc(blk.reason):""):""}${cars.length>1?" ／ ⚠2台":""}</small></div>
         <select data-s="${s.id}">${carOptions(s.id)}</select></div>`;
     }
     body += `</div>`;
     h += `<div class="lanchor" id="la-${AREAS.indexOf(area)}">` + gcard(`🅿 ${esc(L.title)}`, list.length, "枠", L.gc, L.gl, L.gt, body) + `</div>`;
   }
+  // 一番下：枠外（マグネット）に置いてある車
+  const outs = sortedVids().filter(v=>vehicles[v].loc===OUT);
+  h += `<div class="lanchor" id="la-out">` + gcard("🧲 枠外（マグネット）", outs.length, "台", "#1d4ed8", "#eef4ff", "#fff",
+    outs.length ? `<div class="list">${outs.map(carRow).join("")}</div>` : `<p class="none">なし</p>`) + `</div>`;
   $("#slotList").innerHTML = h;
   // 最上部：各地図の見出しへのリンクボタン（色は下の見出しと同じ）
   $("#listNav").innerHTML = AREAS.map((area, i) => {
     const L = look[area], n = SLOTS.filter(x=>x.area===area).length;
     return `<button type="button" data-la="${i}" style="--gc:${L.gc};--gt:${L.gt}" title="${esc(L.title)}"><span>${esc(L.title)}</span><small>${n}枠</small></button>`;
-  }).join("");
+  }).join("") + `<button type="button" data-la="out" style="--gc:#1d4ed8;--gt:#fff"><span>🧲 枠外</span><small>${outs.length}台</small></button>`;
 }
 function locOptions(cur){
   let o = `<option value="" ${!cur?"selected":""}>${UNSET}</option>` +
@@ -1236,7 +1335,7 @@ function locOptions(cur){
     for(const s of SLOTS.filter(x=>x.area===area)){
       const occ = carsIn(s.id);
       const occTxt = s.id!==cur && occ.length ? `（${esc(vehicles[occ[0]].name)}あり）` : "";
-      o += blocks[s.id] && s.id!==cur ? `<option value="${s.id}" disabled>${esc(slotLabel(s.id))}（使用禁止）</option>`
+      o += blocks[s.id] && s.id!==cur ? `<option value="${s.id}" disabled>${esc(slotLabel(s.id))}（駐車禁止）</option>`
                                      : `<option value="${s.id}" ${s.id===cur?"selected":""}>${esc(slotLabel(s.id))}${occTxt}</option>`;
     }
     o += `</optgroup>`;
@@ -1246,20 +1345,17 @@ function locOptions(cur){
 function renderCars(){
   const vids = sortedVids();
   const rows = list => list.length ? `<div class="list">${list.map(carRow).join("")}</div>` : `<p class="none">なし</p>`;
-  const outs = vids.filter(v=>vehicles[v].loc===OUT);
-  let h = gcard("枠外（マグネット）", outs.length, "台", "#1d4ed8", "#eef4ff", "#fff", rows(outs));
-  const awayAll = vids.filter(v=>isAway(vehicles[v].loc));
-  let inner = `<div class="awaygrid">`;
-  for(const c of AWAY){
+  let h = "";   // 「枠外（マグネット）」の欄は駐車枠タブの一番下へ移した
+  // 出庫先ごとに独立した欄（「車庫外（出庫先）」の大きな括りは付けない）
+  h += `<div class="awaygrid top">`;
+  for(const c of AWAY_DIALOG){   // 「稼働中」を一番上に、そのあとは出庫先の順
     const list = vids.filter(v=>vehicles[v].loc===AW(c)), [gc, gl] = awayColor(c);
-    inner += gcard(esc(c), list.length, "台", gc, gl, "#fff", rows(list), "sub" + (list.length ? "" : " zero"));
+    h += gcard(esc(c), list.length, "台", gc, gl, "#fff", rows(list), "aw1" + (list.length ? "" : " zero"));
   }
-  inner += `</div>`;
-  h += gcard("🚚 車庫外（出庫先）", awayAll.length, "台", "#374151", "#f9fafb", "#fff", inner);
+  h += `</div>`;
   const unset = vids.filter(v=>isUnset(vehicles[v].loc));
   if(unset.length) h += gcard(`${UNSET}（場所未設定）`, unset.length, "台", "#6b7280", "#f3f4f6", "#fff", rows(unset));
-  const ins = vids.filter(v=>inGarage(vehicles[v].loc));
-  h += gcard("🅿 車庫の枠にある車両", ins.length, "台", "#15803d", "#f0fdf4", "#fff", rows(ins));
+  // 「車庫の枠にある車両」の欄は表示しない（車庫の車は「マップ」「駐車枠」で見る）
   $("#carList").innerHTML = h;
 }
 function carRow(vid){
@@ -1319,13 +1415,13 @@ function renderBlocked(){
   const panel = $("#blockPanel");
   if(panel.contains(document.activeElement) && document.activeElement.tagName === "INPUT"){ blockedDirty = true; return; }
   blockedDirty = false;
-  // 今表示している図（3F車庫・検車室前／西南・西北）で使用禁止にした枠だけを出す
+  // 今表示している図（3F車庫・検車室前／西南・西北）で駐車禁止にした枠だけを出す
   const list = SLOTS.filter(s => blocks[s.id] && s.map === curMap);
   blockedMap = curMap;
-  // 使用禁止が1件もないときは、欄ごと隠す
+  // 駐車禁止が1件もないときは、欄ごと隠す
   panel.hidden = !list.length;
   if(!list.length){ panel.innerHTML = ""; return; }
-  let h = `<div class="bph">⛔ 使用禁止の枠<span class="n">${list.length}枠</span></div><div class="bpb">`;
+  let h = `<div class="bph">⛔ 駐車禁止の枠<span class="n">${list.length}枠</span></div><div class="bpb">`;
   for(const s of list){
     const b = blocks[s.id], home = homeVidOf(s.id);
     const v = home ? vehicles[home] : null;
@@ -1355,7 +1451,7 @@ $("#blockPanel").addEventListener("click", async e=>{
   const mg = e.target.closest("[data-mg]");
   if(mg){ putOutside(mg.dataset.mg, mg.dataset.near); return; }
   const sid = e.target.dataset.ub; if(!sid) return;
-  if(await ask(`${slotLabel(sid)} の使用禁止を解除しますか？`)) unblockSlot(sid);
+  if(await ask(`${slotLabel(sid)} の駐車禁止を解除しますか？`)) unblockSlot(sid);
 });
 /* ---------- 車両検索 ---------- */
 function chipOf(v){
@@ -1403,8 +1499,8 @@ function showFindRes(vid){
   const v = vehicles[vid];
   $("#findRes").innerHTML = !v ? "" : inGarage(v.loc) || v.loc === OUT
     ? `📍 ${esc(v.name)} は <span style="color:#c2410c">${esc(locLabel(v.loc))}</span> にあります（定位置：${esc(homeLabel(v.home))}）`
-    : isAway(v.loc) ? `<span class="away">🚚 ${esc(v.name)} は今 <b>車庫外・${esc(awayName(v.loc))}</b> です。「車両」タブの出庫先で点滅します。</span>`
-    : `<span class="away">❓ ${esc(v.name)} は場所が決まっていません（${UNSET}）。「車両」タブで点滅します。</span>`;
+    : isAway(v.loc) ? `<span class="away">🚚 ${esc(v.name)} は今 <b>車庫外・${esc(awayName(v.loc))}</b> です。「出庫先」タブで点滅します。</span>`
+    : `<span class="away">❓ ${esc(v.name)} は場所が決まっていません（${UNSET}）。「出庫先」タブの「${UNSET}」で点滅します。</span>`;
 }
 /* 地図の中の要素を、見えている範囲の真ん中に出す。
    拡大中はページと地図の2か所がスクロールするので、なめらかスクロールを同時に使うと
@@ -1423,7 +1519,7 @@ function findCar(vid){
   const v = vehicles[vid]; if(!v) return;
   showFindRes(vid);
   if(!inGarage(v.loc) && v.loc !== OUT){
-    // 出庫先にいる車：「車両」タブの出庫先の中の該当車両を点滅させる
+    // 出庫先にいる車：「出庫先」タブの該当車両を点滅させる
     found = {sid:null, vid:null, cvid:vid, until: Date.now() + 4000};
     document.querySelector('.tabs button[data-v="cars"]').click();
     renderCars();
@@ -1470,11 +1566,15 @@ function openDlg(sid){
   $("#dTitle").innerHTML = s.lt ? `${s.map !== "main" ? esc(areaTitle(s.area)) : ""}<span class="lt">${s.lt}</span>枠` : esc(slotLabel(sid));
   const b = blocks[sid];
   $("#dSub").textContent = `${areaTitle(s.area)} ／ 定位置：${home?vehicles[home].name:"なし"} ／ ` +
-    (b ? `使用禁止中${b.reason?"（"+b.reason+"）":""}` : `今いる車：${cars.length?cars.map(v=>vehicles[v].name).join("、"):"なし（空車）"}`);
+    (b ? `駐車禁止中${b.reason?"（"+b.reason+"）":""}` : `今いる車：${cars.length?cars.map(v=>vehicles[v].name).join("、"):"なし（空車）"}`);
   $("#dSel").innerHTML = carOptions(sid, false);
-  $("#dBlock").textContent = b ? "⛔ 使用禁止を解除" : "⛔ 使用禁止";
+  $("#dBlock").textContent = b ? "⛔ 駐車禁止を解除" : "⛔ 駐車禁止";
   $("#dAway").innerHTML = `<option value="" selected>ーーー</option>` + awayOptions("", AWAY_DIALOG);
-  $("#dHome").disabled = !home;
+  $("#dHome").disabled = !home || !!b;
+  // 駐車禁止の枠：解除するまで車・出庫先は選べない
+  $("#dSel").disabled = !!b; $("#dAway").disabled = !!b;
+  const clr = $('#dlg button[value="clear"]'); if(clr) clr.disabled = !!b;
+  $("#dSelHint").hidden = !b;
   $("#dOut").textContent = (b || !cars.length) && home && vehicles[home].loc !== OUT
     ? `${vehicles[home].name} をマグネットに` : "枠外に置く（マグネット）";
   $("#dlg").returnValue = "";
@@ -1489,8 +1589,9 @@ $("#dlg").addEventListener("close", ()=>{
   if(r==="clear" && !awayPicked && carsIn(sid).length){ toast("「出庫先」を選んでから「空ける」を押してください"); return; }
   if(r==="block"){ if(blocks[sid]) unblockSlot(sid); else blockSlot(sid); return; }
   if(r==="ok"){
+    if(blocks[sid]) return;   // 駐車禁止の枠は「解除」ボタンでだけ変えられる
     if(sel === BLOCK) blockSlot(sid);
-    else if(blocks[sid] && !sel) return;   // 使用禁止の枠で「ー 空車 ー」のまま決定 → 使用禁止のまま
+    else if(blocks[sid] && !sel) return;   // 駐車禁止の枠で「ー 空車 ー」のまま決定 → 駐車禁止のまま
     else placeInSlot(sid, sel, away);
     return;
   }
@@ -1645,16 +1746,26 @@ $("#map").addEventListener("click", e=>{
 /* ---------- 一覧・車両タブ ---------- */
 $("#slotList").addEventListener("change", e=>{
   const sel = e.target.closest("select[data-s]"); if(!sel) return;
-  if(sel.value === BLOCK) blockSlot(sel.dataset.s); else placeInSlot(sel.dataset.s, sel.value || null);
+  const sid = sel.dataset.s;
+  if(sel.value === UNBLOCK){
+    sel.value = BLOCK;
+    ask(`${slotLabel(sid)} の駐車禁止を解除しますか？`).then(ok => { if(ok) unblockSlot(sid); });
+    return;
+  }
+  if(sel.value === BLOCK){ if(!blocks[sid]) blockSlot(sid); return; }
+  placeInSlot(sid, sel.value || null);
 });
-$("#carList").addEventListener("change", e=>{
+// 車ごとの「場所」のプルダウン（出庫先タブ・駐車枠タブの「枠外（マグネット）」）
+const onCarSelect = e=>{
   const sel = e.target.closest("select[data-car]"); if(!sel) return;
   const vid = sel.dataset.car, to = sel.value;
   if(!to){ const v = vehicles[vid]; if(v.loc) writeCars({[vid]:{loc:null}}, `${v.name} を「${UNSET}」に（${locLabel(v.loc)}から）`); return; }
   if(isAway(to)) setAway(vid, to);
   else if(to === OUT) putOutside(vid);
   else placeInSlot(to, vid);
-});
+};
+$("#carList").addEventListener("change", onCarSelect);
+$("#slotList").addEventListener("change", onCarSelect);
 $("#listNav").addEventListener("click", e=>{
   const b = e.target.closest("[data-la]"); if(!b) return;
   document.documentElement.style.setProperty("--hh", document.querySelector("header").offsetHeight + "px");
@@ -1716,10 +1827,10 @@ async function saveTitles(t, logText){
 $("#titleSave").onclick = ()=>{
   const t = {left:$("#titleL").value.trim(), right:$("#titleR").value.trim(), sw:$("#titleSW").value.trim(), nw:$("#titleNW").value.trim(),
              t4:$("#titleT4").value.trim(), kita:$("#titleKita").value.trim(), shv:$("#titleShv").value.trim(),
-             ...Object.fromEntries(Object.keys(TITLE_DEFAULT).filter(k => k.startsWith("ms") || k === "sn").map(k => [k, titles[k]]))};
+             ...Object.fromEntries(Object.keys(TITLE_DEFAULT).filter(k => k.startsWith("ms") || k === "sn" || k === "seedv").map(k => [k, titles[k]]))};
   const keys = Object.keys(TITLE_DEFAULT), val = k => t[k] || TITLE_DEFAULT[k];
   if(keys.every(k => val(k) === titles[k])){ toast("変更はありません"); return; }
-  saveTitles(t, `地図の見出しを変更：${keys.filter(k => !k.startsWith("ms") && k !== "sn").map(k => `「${val(k)}」`).join("")}`);
+  saveTitles(t, `地図の見出しを変更：${keys.filter(k => !k.startsWith("ms") && k !== "sn" && k !== "seedv").map(k => `「${val(k)}」`).join("")}`);
   toast("地図の見出しを保存しました");
 };
 $("#snEdit").addEventListener("input", e=>{
@@ -1734,8 +1845,8 @@ $("#snSave").onclick = ()=>{
   });
   if(!changes.length){ toast("変更はありません"); return; }
   document.activeElement?.blur();
-  saveTitles({...titles, sn: Object.keys(next).length ? JSON.stringify(next) : ""}, `枠の名前を変更：${changes.join("、")}`);
-  toast("枠の名前を保存しました");
+  saveTitles({...titles, sn: Object.keys(next).length ? JSON.stringify(next) : ""}, `駐車枠の名前を変更：${changes.join("、")}`);
+  toast("駐車枠の名前を保存しました");
 };
 $("#snReset").onclick = ()=>{
   document.querySelectorAll("#snEdit [data-sn]").forEach(i => { i.value = ""; i.classList.toggle("chg", !!slotNames()[i.dataset.sn]); });
@@ -1796,7 +1907,8 @@ $("#printMap").onclick = printMap;
 function renderMagSize(){
   if(!MAPS[msMap]) msMap = curMap;
   $("#msMaps").innerHTML = Object.entries(MAPS).map(([k,m]) =>
-    `<button data-msmap="${k}" class="${k===msMap?"on":""}">${esc(m.name)}<small>${Math.round(magScale(k)*100)}%</small></button>`).join("");
+    `<button type="button" data-msmap="${k}" class="${k===msMap?"on":""}" style="--ac:${MAP_ACCENT[k]}" aria-pressed="${k===msMap}">
+      <i class="dot"></i><span class="t"><b>${esc(m.name)}</b><small>大きさ ${Math.round(magScale(k)*100)}%</small></span></button>`).join("");
   const ms = magScale(msMap), pctv = Math.round(ms * 100);
   $("#msVal").textContent = pctv + "%";
   $("#msRange").value = pctv;
@@ -1826,7 +1938,7 @@ $("#mapSwitch").addEventListener("click", e=>{ const b = e.target.closest("[data
 $("#exportXlsx").onclick = exportXlsx;
 $("#resetAll").onclick = async ()=>{
   if(!await ask("本当に全車両を定位置に戻してもよろしいですか？",
-    `枠外や出庫先にいる車も定位置に置かれます。\n定位置のない車と、定位置が使用禁止の車は今の場所のままです（定位置に戻る車と場所が重なるときは「${UNSET}」になります）。\n使用禁止はそのまま残ります。`, {danger:true})) return;
+    `枠外や出庫先にいる車も定位置に置かれます。\n定位置のない車と、定位置が駐車禁止の車は今の場所のままです（定位置に戻る車と場所が重なるときは「${UNSET}」になります）。\n駐車禁止はそのまま残ります。`, {danger:true})) return;
   const patch = {}, filled = new Set();
   const homeOk = h => isAway(h) || (h && SLOT[h] && !blocks[h]);
   for(const vid in vehicles){ const h = vehicles[vid].home; if(homeOk(h)){ patch[vid] = {loc:h}; if(SLOT[h]) filled.add(h); } }
@@ -1838,7 +1950,7 @@ $("#resetAll").onclick = async ()=>{
   }
   for(const vid in vehicles){
     const v = vehicles[vid]; if(!isZone(v.home) || patch[vid]) continue;
-    // 空いているゾーンの枠（ほかの車の定位置に決まった枠・使用禁止は除く）。定位置のない車がいた枠は、そのあと「ーーー」になる
+    // 空いているゾーンの枠（ほかの車の定位置に決まった枠・駐車禁止は除く）。定位置のない車がいた枠は、そのあと「ーーー」になる
     const free = zoneSlots(zoneName(v.home)).find(s => !blocks[s.id] && !filled.has(s.id));
     if(free){ patch[vid] = {loc:free.id}; filled.add(free.id); }
   }
@@ -1884,10 +1996,10 @@ const SHEETS = [
     return rows;
   }},
   {name:"枠の状態", widths:[8,10,22,18,14,20,28,14,18], rows(){
-    const rows = [["枠","エリア","状態","入っている車","定位置の車","定位置の車の今の場所","使用禁止の理由","使用禁止にした人","使用禁止にした日時"]];
+    const rows = [["枠","エリア","状態","入っている車","定位置の車","定位置の車の今の場所","駐車禁止の理由","駐車禁止にした人","駐車禁止にした日時"]];
     for(const sl of SLOTS){
       const cars = carsIn(sl.id), b = blocks[sl.id], home = homeVidOf(sl.id);
-      const st = b ? "使用禁止" : cars.length > 1 ? "2台重なっている（要確認）" : cars.length ? (isAtHome(vehicles[cars[0]]) ? "定位置の車" : "定位置以外の車") : "空車";
+      const st = b ? "駐車禁止" : cars.length > 1 ? "2台重なっている（要確認）" : cars.length ? (isAtHome(vehicles[cars[0]]) ? "定位置の車" : "定位置以外の車") : "空車";
       rows.push([slotLabel(sl.id), sl.area, st, cars.map(v=>vehicles[v].name).join("・"),
         home ? vehicles[home].name : "", home ? locLabel(vehicles[home].loc) : "",
         b ? b.reason || "" : "", b ? b.by || "" : "", b ? fmtFull(b.t) : ""]);
@@ -2002,7 +2114,7 @@ function buildPrintSheet(){
         <section><h2>車庫外（出庫先）</h2>${rowsOf(awayRows)}</section>
         ${unsetRows.length ? `<section><h2 class="unset">${UNSET}（場所未設定）</h2>${rowsOf(unsetRows)}</section>` : ""}
         <section><h2 class="out">枠外（マグネット）</h2>${rowsOf(magRows)}</section>
-        <section><h2 class="blk">使用禁止の枠</h2>${rowsOf(blkRows)}</section>
+        <section><h2 class="blk">駐車禁止の枠</h2>${rowsOf(blkRows)}</section>
         ${dupRows.length ? `<section><h2 class="blk">2台重なっている枠（要確認）</h2>${rowsOf(dupRows)}</section>` : ""}
       </div>
     </div>
@@ -2068,7 +2180,9 @@ async function start(){
       if(!Object.keys(st.vehicles || {}).length){
         const sd = seed();
         const ib = initBlocksFor(Object.fromEntries(Object.entries(sd).filter(([,v]) => SLOT[v.loc]?.map !== "main")));
+        Object.assign(sd, missingExtraCars(sd)); titles = {...titles, seedv:EXTRA_V};
         await commit([...Object.entries(sd).map(([id,v]) => ({op:"set", coll:"vehicles", id, value:v})),
+                      {op:"set", coll:"titles", id:"main", value:titles},
                       ...Object.entries(ib).map(([id,b]) => ({op:"set", coll:"blocks", id, value:b}))], "初期データを登録");
       }else{
         // 名前の変更（CAR_RENAME）や出庫先の名前の変更（AWAY_RENAME）を保存済みデータにも反映
@@ -2082,6 +2196,16 @@ async function start(){
         const addCars = missingWestCars(st.vehicles);
         for(const [id,v] of Object.entries(addCars)) ops.push({op:"set", coll:"vehicles", id, value:v});
         for(const [id,b] of Object.entries(initBlocksFor(addCars))) ops.push({op:"set", coll:"blocks", id, value:b});
+        if(titles.seedv !== EXTRA_V){
+          const ex = missingExtraCars({...st.vehicles, ...addCars});
+          for(const [id,v] of Object.entries(ex)) ops.push({op:"set", coll:"vehicles", id, value:v});
+          for(const [id,p] of Object.entries(extraHomePatches(st.vehicles))) ops.push({op:"patch", coll:"vehicles", id, value:p});
+          const f5 = extraV5Fix({...st.vehicles, ...addCars, ...ex});
+          for(const [id,p] of Object.entries(f5.patch)) ops.push({op:"patch", coll:"vehicles", id, value:p});
+          for(const id of f5.del) ops.push({op:"delete", coll:"vehicles", id});
+          titles = {...titles, seedv:EXTRA_V};
+          ops.push({op:"set", coll:"titles", id:"main", value:titles});
+        }
         if(ops.length) await commit(ops, null);
       }
       setSync("on","● 共有中");
@@ -2102,6 +2226,12 @@ async function start(){
   const addCars = fresh ? Object.fromEntries(Object.entries(vehicles).filter(([,v]) => SLOT[v.loc]?.map !== "main")) : missingWestCars(vehicles);
   Object.assign(vehicles, addCars);
   Object.assign(blocks, initBlocksFor(addCars));
+  Object.assign(vehicles, missingExtraCars(vehicles));
+  for(const [id,p] of Object.entries(extraHomePatches(vehicles))) Object.assign(vehicles[id], p);
+  const f5 = extraV5Fix(vehicles);
+  for(const [id,p] of Object.entries(f5.patch)) Object.assign(vehicles[id], p);
+  for(const id of f5.del) delete vehicles[id];
+  titles = {...titles, seedv:EXTRA_V};
   saveLocal();
   setSync("local","ローカル（未共有）");
   $("#connInfo").textContent = "サーバーにつながっていないため、この端末内だけに保存しています。";
