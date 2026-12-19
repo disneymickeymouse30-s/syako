@@ -154,6 +154,15 @@ main{padding:10px;max-width:1400px;margin:0 auto;padding-bottom:calc(30px + env(
 .gcard>.gh{background:var(--gc);color:var(--gt,#fff);font-weight:800;font-size:17px;padding:10px 14px;display:flex;align-items:center;gap:10px}
 .gcard>.gh .n{margin-left:auto;background:rgba(255,255,255,.3);border-radius:99px;padding:2px 12px;font-size:14px;white-space:nowrap}
 .gcard>.gb{padding:10px}
+/* 設定タブ：折りたたみ（最初は閉じた状態） */
+.scard.fold>.gh{cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;min-height:28px}
+.scard.fold>.gh::after{content:"";flex:none;width:10px;height:10px;border-right:3px solid currentColor;border-bottom:3px solid currentColor;
+  transform:rotate(45deg);margin:-4px 4px 0 0;transition:transform .2s}
+.scard.fold:not(.open)>.gh::after{transform:rotate(-45deg);margin:0 6px 0 0}
+.scard.fold:not(.open)>.gb{display:none}
+.scard.fold>.gh:not(:has(.n))::before{content:"";margin-left:auto;order:2}
+.scard.fold>.gh::after{order:3}
+@media (max-width:430px){ .scard>.gh .n{font-size:12px;padding:2px 9px} .scard>.gh{gap:8px} }
 .gcard>.gb>.none{margin:2px 4px;color:var(--sub);font-size:13px}
 .gcard.sub{margin:10px 0;border-width:2px}
 .gcard.sub>.gh{font-size:15px;padding:8px 12px}
@@ -166,7 +175,18 @@ main{padding:10px;max-width:1400px;margin:0 auto;padding-bottom:calc(30px + env(
 @media (max-width:600px){ .awaygrid{grid-template-columns:1fr} .gcard .list{grid-template-columns:1fr} }
 
 /* ---- 車両検索 ---- */
-.findbox select{width:100%;font-size:18px;padding:12px;border-radius:12px;border:2px solid var(--accent);background:#fff;min-height:52px}
+.fq{position:relative}
+.fq input{width:100%;box-sizing:border-box;font-size:18px;padding:12px 14px;border-radius:12px;border:2px solid #cbd5e1;background:#f1f5f9;min-height:52px;-webkit-appearance:none;appearance:none}
+.fq input:focus{outline:none;border-color:var(--accent);background:#fff}
+.fcand{margin-top:8px;max-height:min(50vh,380px);overflow:auto;border:1px solid #e2e8f0;border-radius:12px;background:#fff;box-shadow:0 6px 18px rgba(0,0,0,.1)}
+.fcand .fc{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:#fff;border:0;border-bottom:1px solid #e2e8f0;
+  padding:12px 14px;min-height:52px;cursor:pointer;font-size:17px;font-weight:700;color:#0f172a}
+.fcand .fc:last-child{border-bottom:0}
+.fcand .fc:active,.fcand .fc.hl{background:#eef4ff}
+.fcand .fc mark{background:#fde68a;color:inherit;border-radius:3px;padding:0 1px}
+.fcand .fc .chip{margin-left:auto;font-size:12px;font-weight:700;border-radius:99px;padding:4px 10px;white-space:nowrap}
+.fcand .fhead{padding:8px 14px;font-size:12px;font-weight:700;color:#64748b;background:#f8fafc;border-bottom:1px solid #e2e8f0}
+.fcand .fnone{padding:16px;text-align:center;color:#64748b}
 .findres{margin-top:10px;font-size:15px;font-weight:700}
 .findres .away{background:#f3f4f6;border-radius:10px;padding:10px 12px;display:block;color:#374151}
 .frow{background:#fff;border-radius:12px;padding:10px 12px;display:flex;align-items:center;gap:10px;cursor:pointer;
@@ -407,8 +427,11 @@ dialog::backdrop{background:rgba(15,23,42,.45)}
 
   <section id="v-find" class="view">
     <div class="card findbox">
-      <h3>🔍 車両を選ぶと、その車がある場所へジャンプします（車庫の車は地図、出庫先の車は「車両」タブ）</h3>
-      <select id="findSel"></select>
+      <h3>🔍 車両名を入れて候補をタップすると、その車がある場所へジャンプします（車庫の車は地図、出庫先の車は「車両」タブ）</h3>
+      <div class="fq">
+        <input id="findQ" type="search" placeholder="車両名で検索（例：4K）" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+        <div id="findCand" class="fcand" hidden></div>
+      </div>
       <div id="findRes" class="findres"></div>
     </div>
     <h2>全車両の現在地（タップでジャンプ）</h2>
@@ -1305,10 +1328,39 @@ function chipOf(v){
   if(v.loc === OUT) return `<span class="chip out">枠外（マグネット）</span>`;
   return `<span class="chip aw">${esc(locLabel(v.loc))}</span>`;
 }
+/* フリーワード検索：部分一致。全角・半角、大文字・小文字、ひらがな・カタカナ、「-」や空白の有無は区別しない */
+let findVid = null;
+const fnorm = t => (t||"").normalize("NFKC").toLowerCase().replace(/[\u3041-\u3096]/g, c => String.fromCharCode(c.charCodeAt(0) + 0x60)).replace(/[\s\-‐－ー_・.]/g, "");
+function highlightName(name, q){
+  // 入れた文字に当たる部分に印を付ける（「-」などを飛ばして当たった場合も印を付ける）
+  const nq = fnorm(q); if(!nq) return esc(name);
+  const chars = [...name], map = [];
+  let flat = "";
+  chars.forEach((ch, i) => { const n = fnorm(ch); for(const c of n){ flat += c; map.push(i); } });
+  const at = flat.indexOf(nq); if(at < 0) return esc(name);
+  const from = map[at], to = map[at + nq.length - 1];
+  return esc(chars.slice(0, from).join("")) + `<mark>${esc(chars.slice(from, to + 1).join(""))}</mark>` + esc(chars.slice(to + 1).join(""));
+}
+function renderFindCand(){
+  const q = $("#findQ").value, nq = fnorm(q), box = $("#findCand");
+  if(!nq){ box.hidden = true; box.innerHTML = ""; return; }
+  const hits = sortedVids().filter(id => fnorm(vehicles[id].name).includes(nq))
+    .sort((a,b)=> (!fnorm(vehicles[a].name).startsWith(nq)) - (!fnorm(vehicles[b].name).startsWith(nq)));   // 先頭から合う車を上に
+  box.hidden = false;
+  box.innerHTML = hits.length
+    ? `<div class="fhead">候補 ${hits.length}台（タップで場所へジャンプ）</div>` +
+      hits.map((id,i)=>`<button type="button" class="fc${i===0?" hl":""}" data-f="${id}"><span>${highlightName(vehicles[id].name, q)}</span>${chipOf(vehicles[id])}</button>`).join("")
+    : `<div class="fnone">「${esc(q)}」に当てはまる車両はありません</div>`;
+}
+function pickFind(vid){
+  if(!vehicles[vid]) return;
+  findVid = vid; $("#findQ").value = vehicles[vid].name; $("#findQ").blur();
+  $("#findCand").hidden = true;
+  findCar(vid);
+}
 function renderFind(){
-  const cur = $("#findSel").value, vids = sortedVids();
-  $("#findSel").innerHTML = `<option value="">— 車両を選んでください（${vids.length}台） —</option>` +
-    vids.map(v=>`<option value="${v}" ${v===cur?"selected":""}>${esc(vehicles[v].name)}　…　${esc(locLabel(vehicles[v].loc))}</option>`).join("");
+  const cur = findVid, vids = sortedVids();
+  if(!$("#findCand").hidden) renderFindCand();
   $("#findList").innerHTML = vids.map(v=>`<button class="frow" data-f="${v}"><b>${esc(vehicles[v].name)}</b>${chipOf(vehicles[v])}</button>`).join("");
   if(cur && vehicles[cur]) showFindRes(cur);
 }
@@ -1355,8 +1407,15 @@ function findCar(vid){
   toast(`${v.name} は ${locLabel(v.loc)} にあります`);
   setTimeout(()=>{ if(Date.now() >= found.until) renderMap(); }, 4100);
 }
-$("#findSel").addEventListener("change", e=>{ if(e.target.value) findCar(e.target.value); else $("#findRes").innerHTML = ""; });
-$("#findList").addEventListener("click", e=>{ const b = e.target.closest("[data-f]"); if(b){ $("#findSel").value = b.dataset.f; findCar(b.dataset.f); } });
+$("#findQ").addEventListener("input", ()=>{ findVid = null; $("#findRes").innerHTML = ""; renderFindCand(); });
+$("#findQ").addEventListener("focus", ()=>{ if($("#findQ").value) renderFindCand(); });
+$("#findQ").addEventListener("keydown", e=>{
+  if(e.key !== "Enter") return;
+  e.preventDefault();
+  const first = $("#findCand [data-f]"); if(first) pickFind(first.dataset.f);   // Enter（検索）で一番上の候補へ
+});
+$("#findCand").addEventListener("click", e=>{ const b = e.target.closest("[data-f]"); if(b) pickFind(b.dataset.f); });
+$("#findList").addEventListener("click", e=>{ const b = e.target.closest("[data-f]"); if(b){ findVid = b.dataset.f; $("#findQ").value = vehicles[findVid].name; $("#findCand").hidden = true; findCar(findVid); } });
 
 function renderAll(){
   renderMap(); renderList(); renderCars(); renderLog(); renderBlocked(); renderFind();
@@ -1646,6 +1705,16 @@ $("#titleReset").onclick = ()=>{
   $("#titleT4").value = TITLE_DEFAULT.t4; $("#titleKita").value = TITLE_DEFAULT.kita; $("#titleShv").value = TITLE_DEFAULT.shv;
   toast("元の見出しを入れました。「保存」で確定します");
 };
+// 設定タブの各欄を折りたたみにする（「あなたの表示名」以外）。見出しをタップで開く／閉じる
+document.querySelectorAll("#v-set .scard").forEach((c, i) => {
+  if(i === 0) return;
+  const h = c.querySelector(":scope > .gh");
+  c.classList.add("fold");
+  h.setAttribute("role", "button"); h.setAttribute("tabindex", "0"); h.setAttribute("aria-expanded", "false");
+  const toggle = ()=>{ const o = c.classList.toggle("open"); h.setAttribute("aria-expanded", o); if(o) setTimeout(()=>h.scrollIntoView({block:"nearest", behavior:"smooth"}), 0); };
+  h.addEventListener("click", toggle);
+  h.addEventListener("keydown", e=>{ if(e.key === "Enter" || e.key === " "){ e.preventDefault(); toggle(); } });
+});
 $("#addCar").onclick = ()=>{
   const id = "v" + Date.now().toString(36);
   const max = Math.max(0,...Object.values(draft).map(v=>v.order??0));
